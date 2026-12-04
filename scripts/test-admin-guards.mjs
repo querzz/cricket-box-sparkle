@@ -62,6 +62,8 @@ try {
 
   const freeSpin = await db.query(`INSERT INTO spins(user_id,season_id,type,price_stars,prize_id,status) VALUES($1,$2,'FREE',0,$3::uuid,'COMPLETED') RETURNING id`, [userId, seasonId, prizeId]);
   assert(Boolean(freeSpin.rows[0]?.id), "season has a completed spin fixture");
+  await db.query("UPDATE prizes SET quantity_remaining=quantity_remaining-1 WHERE id=$1::uuid", [prizeId]);
+  assert(Number((await db.query("SELECT quantity_remaining FROM prizes WHERE id=$1::uuid", [prizeId])).rows[0].quantity_remaining) === 9, "completed spin consumes one unit from the live prize inventory");
 
   const priceAfterFirstSpin = await updateSeason(
     seasonId,
@@ -89,6 +91,15 @@ try {
   assert(cosmeticPrize.title === "Guard Stars Updated", "prize title edit remains allowed");
   assert(cosmeticPrize.quantity_remaining === 9, "remaining quantity can follow actual won inventory floor");
 
+  // Simulate another player winning while the admin prize form is still open.
+  // The form still has quantityRemaining=9, but the database now has only 8.
+  await db.query("UPDATE prizes SET quantity_remaining=quantity_remaining-1 WHERE id=$1::uuid", [prizeId]);
+  const staleFormSave = await upsertPrize({
+    id: prizeId, seasonId, kind: "STARS", title: "Guard Stars Updated", amount: 20,
+    unitCost: 1, currency: "XTR", quantityTotal: 10, quantityRemaining: 9, metadata: { weight: 1 },
+  }, { query: (text, values) => db.query(text, values) });
+  assert(staleFormSave.quantity_remaining === 8, "saving a stale admin form must not restore inventory consumed while the form was open");
+
   await expectError(
     () => upsertPrize({ id: prizeId, seasonId, kind: "STARS", title: "Guard Stars Updated", amount: 20, unitCost: 1, currency: "XTR", quantityTotal: 10, quantityRemaining: 9, metadata: { weight: 2 } }, { query: (text, values) => db.query(text, values) }),
     "PRIZE_ECONOMICS_LOCKED",
@@ -110,7 +121,7 @@ try {
     economicOverrideRole: "OWNER",
     economicOverrideReason: "Adjust supply after an operator correction",
   }, { query: (text, values) => db.query(text, values) });
-  assert(overridden.quantity_total === 12 && overridden.quantity_remaining === 11, "owner can explicitly change quantity with a reason");
+  assert(overridden.quantity_total === 12 && overridden.quantity_remaining === 10, "owner inventory increase adds only the new units to the current remaining balance");
   assert(Number(overridden.metadata?.weight) === 2, "owner can explicitly change weight with a reason");
 
   await expectError(
