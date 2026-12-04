@@ -240,9 +240,13 @@ export async function upsertPrize(input: {
     if (hasStarted && immutableChange && !economicOverride) throw new Error("PRIZE_ECONOMICS_LOCKED");
     if (hasStarted && economicOverride && economicChanged && overrideReason.length < 5) throw new Error("INVALID_OVERRIDE_REASON");
 
+    // Inventory is authoritative in PostgreSQL, not in the admin form.
+    // The form may stay open while players win prizes; trusting its stale
+    // quantityRemaining would restock prizes consumed since the page loaded.
     const won = old.quantity_total - old.quantity_remaining;
     if (input.quantityTotal < won) throw new Error("PRIZE_QUANTITY_BELOW_WON");
-    const requestedRemaining = input.quantityRemaining == null ? Math.max(old.quantity_remaining, old.quantity_remaining + (input.quantityTotal - old.quantity_total)) : input.quantityRemaining;
+    const quantityDelta = input.quantityTotal - old.quantity_total;
+    const requestedRemaining = old.quantity_remaining + quantityDelta;
     const quantityRemaining = Math.min(input.quantityTotal, Math.max(won, Math.floor(requestedRemaining)));
 
     const result = await db.query<DbPrize>(`UPDATE prizes SET kind=$2, title=$3, subtitle=$4, amount=$5, unit_cost=$6, currency=$7, quantity_total=$8, quantity_remaining=$9, is_active=$10, image_url=$11, metadata=$12, updated_at=now() WHERE id=$1::uuid RETURNING id,season_id,kind,title,subtitle,amount,unit_cost,currency,quantity_total,quantity_remaining,is_active,image_url,metadata`, [input.id, input.kind, input.title.trim(), input.subtitle ?? null, input.amount, input.unitCost, input.currency ?? null, input.quantityTotal, quantityRemaining, input.active !== false, input.imageUrl ?? null, input.metadata ?? {}]);
