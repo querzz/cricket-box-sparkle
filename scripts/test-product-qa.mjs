@@ -182,6 +182,7 @@ assert(prizeAdmin.includes('label="NFT"') && prizeAdmin.includes('draft.kind ===
 assert(!prizeAdmin.includes("Картинка URL"), "prize editor does not expose the legacy image URL field");
 assert(prizeAdmin.includes("Себестоимость") && prizeAdmin.includes("не для определения шанса"), "prize economics field is clearly separated from probability");
 assert(prizeAdmin.includes("items = drafts.map") && prizeAdmin.includes("body: JSON.stringify({ initData: initData(), items })"), "prize editor saves the full fund in one request");
+assert(!prizeAdmin.includes("quantityRemaining: remaining(draft)") && seasonService.includes("old.quantity_remaining + quantityDelta"), "prize fund save never trusts stale client remaining counts for existing prizes");
 assert(prizeAdminApi.includes("Array.isArray(body.items)") && prizeAdminApi.includes("withTransaction(async (client)") && prizeAdminApi.includes("for (const item of body.items"), "prize API applies bulk fund saves atomically");
 assert(bot.includes("countedComments >= 20") && bot.includes("(countedComments + 1) % 2 === 0"), "channel activity enforces 20 counted comments/day and 2 comments per point");
 assert(session.includes("const activityEnabled") && session.indexOf("grantActiveFreeSpinCampaigns") < session.indexOf("if (activityEnabled)"), "global free-spin campaign grant stays independent of activity accrual");
