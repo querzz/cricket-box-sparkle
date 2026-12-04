@@ -66,7 +66,7 @@ export const Route = createFileRoute("/api/admin/prizes")({
                 if (economicOverride && (economicOverrideReason.length < 5 || economicOverrideReason.length > 500)) throw new Error("INVALID_OVERRIDE_REASON");
                 const nextPrize = await upsertPrize({
                   id:item.id, seasonId, kind:item.kind ?? "CUSTOM", title, subtitle:item.subtitle,
-                  amount, unitCost, currency:item.currency, quantityTotal, quantityRemaining, active:item.active !== false,
+                  amount, unitCost, currency:item.currency, quantityTotal, quantityRemaining:item.id ? undefined : quantityRemaining, active:item.active !== false,
                   imageUrl:item.imageUrl, metadata:item.metadata, economicOverride,
                   economicOverrideRole:admin.role === "OWNER" ? "OWNER" : undefined, economicOverrideReason,
                 }, client);
@@ -108,7 +108,7 @@ export const Route = createFileRoute("/api/admin/prizes")({
               unitCost,
               currency: body.currency,
               quantityTotal,
-              quantityRemaining,
+              quantityRemaining: body.id ? undefined : quantityRemaining,
               active: body.active !== false,
               imageUrl: body.imageUrl,
               metadata: body.metadata,
