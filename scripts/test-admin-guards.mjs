@@ -87,12 +87,13 @@ try {
     "prize amount is locked after season start",
   );
 
-  const cosmeticPrize = await upsertPrize({ id: prizeId, seasonId, kind: "STARS", title: "Guard Stars Updated", amount: 20, unitCost: 1, currency: "XTR", quantityTotal: 10, quantityRemaining: 9, metadata: { weight: 1 } }, { query: (text, values) => db.query(text, values) });
+  const cosmeticPrize = await upsertPrize({ id: prizeId, seasonId, kind: "STARS", title: "Guard Stars Updated", amount: 20, unitCost: 1, currency: "XTR", quantityTotal: 10, quantityRemaining: 10, metadata: { weight: 1 } }, { query: (text, values) => db.query(text, values) });
   assert(cosmeticPrize.title === "Guard Stars Updated", "prize title edit remains allowed");
-  assert(cosmeticPrize.quantity_remaining === 9, "remaining quantity can follow actual won inventory floor");
+  assert(cosmeticPrize.quantity_remaining === 9, "stale form cannot restore the first consumed prize");
 
   // Simulate another player winning while the admin prize form is still open.
   // The form still has quantityRemaining=9, but the database now has only 8.
+  await db.query("INSERT INTO spins(user_id,season_id,type,price_stars,prize_id,status) VALUES($1,$2,'FREE',0,$3::uuid,'COMPLETED')", [userId, seasonId, prizeId]);
   await db.query("UPDATE prizes SET quantity_remaining=quantity_remaining-1 WHERE id=$1::uuid", [prizeId]);
   const staleFormSave = await upsertPrize({
     id: prizeId, seasonId, kind: "STARS", title: "Guard Stars Updated", amount: 20,
