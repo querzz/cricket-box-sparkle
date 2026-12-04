@@ -218,7 +218,7 @@ function AdminPrizes() {
           <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">«Всего» — исходное количество за сезон. «Доступно» — реальный текущий остаток после уже выданных призов. Сохранение фонда не должно возвращать выданные призы в остаток.</p>
         </GlassCard>
 
-        {error && <GlassCard> className="admin-alert admin-alert-error px-4 py-3 text-[11px]">{error}</GlassCard>}
+        {error && <GlassCard className="admin-alert admin-alert-error px-4 py-3 text-[11px]">{error}</GlassCard>}
 
         <GlassCard className="px-3.5 py-3.5">
           <div className="flex items-start justify-between gap-3">
