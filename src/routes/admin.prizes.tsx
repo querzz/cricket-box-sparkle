@@ -159,8 +159,9 @@ function AdminPrizes() {
     const premium = drafts.filter((p) => p.kind === "PREMIUM").reduce((sum, p) => sum + Math.max(0, p.quantity), 0);
     const premiumCost = drafts.filter((p) => p.kind === "PREMIUM").reduce((sum, p) => sum + p.unitCost * Math.max(0, p.quantity), 0);
     const moneyCost = drafts.filter((p) => p.kind === "MONEY").reduce((sum, p) => sum + p.unitCost * Math.max(0, p.quantity), 0);
-    const empty = drafts.filter((p) => p.kind === "EMPTY").reduce((sum, p) => sum + p.quantity, 0);
-    return { winning, available, stars, premium, premiumCost, moneyCost, empty };
+    const emptyTotal = drafts.filter((p) => p.kind === "EMPTY").reduce((sum, p) => sum + p.quantity, 0);
+    const emptyAvailable = drafts.filter((p) => p.kind === "EMPTY").reduce((sum, p) => sum + remaining(p), 0);
+    return { winning, available, stars, premium, premiumCost, moneyCost, emptyTotal, emptyAvailable };
   }, [drafts]);
 
   const save = async () => {
@@ -173,7 +174,7 @@ function AdminPrizes() {
         id: draft.id, seasonId, kind: draft.kind, title: draft.title.trim(), subtitle: draft.subtitle.trim() || null,
         amount: draft.amount, unitCost: draft.unitCost,
         currency: draft.kind === "MONEY" ? "UAH" : draft.kind === "STARS" ? "XTR" : draft.currency || null,
-        quantityTotal: Math.max(draft.quantity, draft.won), quantityRemaining: remaining(draft), active: draft.active,
+        quantityTotal: Math.max(draft.quantity, draft.won), active: draft.active,
         imageUrl: draft.imageUrl.trim() || null, metadata: { weight: draft.weight },
       }));
       await api("/api/admin/prizes", {
@@ -208,14 +209,16 @@ function AdminPrizes() {
           </div>
           <label className="mt-4 block"><span className="field-label">Сезон</span><select value={seasonId} onChange={(e) => setSeasonId(e.target.value)} className="admin-input mt-1 w-full">{seasons.map((season) => <option key={season.id} value={season.id}>{season.code} · {season.state}</option>)}</select></label>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <SummaryMetric label="Выигрышных" value={String(totals.winning)} icon={Trophy} />
-            <SummaryMetric label="Доступно" value={String(totals.available)} icon={WalletCards} />
-            <SummaryMetric label="Пустых" value={String(totals.empty)} icon={Gift} />
+            <SummaryMetric label="Призов всего" value={String(totals.winning)} icon={Trophy} />
+            <SummaryMetric label="Доступно сейчас" value={String(totals.available)} icon={WalletCards} />
+            <SummaryMetric label="Пустых всего" value={String(totals.emptyTotal)} icon={Gift} />
+            <SummaryMetric label="Пустых доступно" value={String(totals.emptyAvailable)} icon={Gift} />
             <SummaryMetric label="Обязательства Stars" value={`${totals.stars} ⭐`} icon={Star} />
           </div>
+          <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">«Всего» — исходное количество за сезон. «Доступно» — реальный текущий остаток после уже выданных призов. Сохранение фонда не должно возвращать выданные призы в остаток.</p>
         </GlassCard>
 
-        {error && <GlassCard className="admin-alert admin-alert-error px-4 py-3 text-[11px]">{error}</GlassCard>}
+        {error && <GlassCard> className="admin-alert admin-alert-error px-4 py-3 text-[11px]">{error}</GlassCard>}
 
         <GlassCard className="px-3.5 py-3.5">
           <div className="flex items-start justify-between gap-3">
