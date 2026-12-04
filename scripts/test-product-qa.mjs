@@ -165,6 +165,7 @@ const requiredAdminLabels = [
 ];
 const adminDashboard = await read("src/routes/admin.index.tsx");
 const adminSettings = await read("src/routes/admin.settings.tsx");
+const inventoryStatsApi = await read("src/routes/api.admin.statistics.ts");
 for (const label of requiredAdminLabels) {
   assert(adminDashboard.includes(label) || adminSettings.includes(label), `admin UI exposes ${label}`);
 }
@@ -196,6 +197,9 @@ assert(streakService.includes("eligibleForReward") && streakService.includes("re
 assert(prizeAdmin.includes('p.kind === "STARS" || p.kind === "NFT"'), "NFT value is included in Stars fund totals");
 assert(economics.includes("Всё в норме") && economics.includes("Риск убытка") && !economics.includes("dry-run"), "economics admin is localized for non-technical admins");
 assert(ownerGiftApi.includes("sendTelegramNotification") && ownerGiftApi.includes("Открой CRICKET BOX и забери свой подарок"), "owner gift creation notifies the recipient through the bot");
+assert(prizeAdmin.includes("const activeDrafts = drafts.filter((prize) => prize.active)") && prizeAdmin.includes("const winning = activeDrafts.reduce") && prizeAdmin.includes("const available = activeDrafts.reduce"), "prize fund totals exclude disabled prizes from live inventory");
+assert(inventoryStatsApi.includes("is_active=TRUE") && inventoryStatsApi.includes("SUM(GREATEST(us.bonus_free_spins,0))") && adminDashboard.includes("Бонусные Free Spin"), "admin dashboard reads live prize and remaining bonus-spin inventory");
+assert(ownerGiftApi.includes('.filter(Boolean).join("\\n\\n")') && !ownerGiftApi.includes('\\\\n'), "owner gift Telegram message uses real line breaks instead of literal backslash-n text");
 assert(ownerGiftCard.includes("Тебе что-то дали") && ownerGiftCard.includes("Забрать подарок") && ownerGiftCard.includes("showPopup"), "owner gift shows an in-app popup when a new gift appears");
 assert(subscriptionAdminApi.includes("MAX_ACTIVE_OFFERS = 3") && subscriptionAdminApi.includes("authenticateAdmin"), "subscription promo admin limits active campaigns and requires admin access");
 assert(subscriptionUserApi.includes("checkTelegramChatMembership") && subscriptionUserApi.includes("getTelegramChannelMembership") && !subscriptionUserApi.includes("confirmedSubscription") && subscriptionUserApi.includes("NOT_SUBSCRIBED_TO_OFFER"), "subscription promo claims verify membership in the advertiser channel through Telegram");

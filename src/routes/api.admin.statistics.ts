@@ -48,6 +48,20 @@ export const Route = createFileRoute("/api/admin/statistics")({
         const spinSeasonPredicate = seasonId ? `AND s.season_id=$1::uuid` : "";
         const payoutSeasonPredicate = seasonId ? `AND sp.season_id=$1::uuid` : "";
 
+        const prizeInventory = seasonId
+          ? await query<{ prizes: string; empty: string }>(`SELECT
+              COALESCE(SUM(quantity_remaining) FILTER (WHERE kind <> 'EMPTY'),0)::text AS prizes,
+              COALESCE(SUM(quantity_remaining) FILTER (WHERE kind = 'EMPTY'),0)::text AS empty
+            FROM prizes
+            WHERE season_id=$1::uuid AND is_active=TRUE`, [seasonId])
+          : null;
+        const bonusSpinInventory = await query<{ remaining: string; users: string }>(`SELECT
+            COALESCE(SUM(GREATEST(us.bonus_free_spins,0)),0)::text AS remaining,
+            COUNT(*) FILTER (WHERE us.bonus_free_spins > 0)::text AS users
+          FROM user_state us
+          JOIN users u ON u.id=us.user_id
+          WHERE u.is_test=FALSE`);
+
         const users = await query<{ value: string }>(`SELECT COUNT(DISTINCT s.user_id)::text AS value FROM spins s JOIN users u ON u.id=s.user_id WHERE s.status='COMPLETED' AND u.is_test=FALSE ${seasonFilter} ${spinDateFilter}`, params);
         const spins = await query<{ total: string; attempted: string; free: string; paid: string }>(`SELECT COUNT(*) FILTER (WHERE s.status='COMPLETED')::text AS total, COUNT(*)::text AS attempted, COUNT(*) FILTER (WHERE s.status='COMPLETED' AND s.type='FREE')::text AS free, COUNT(*) FILTER (WHERE s.status='COMPLETED' AND s.type='PAID')::text AS paid FROM spins s JOIN users u ON u.id=s.user_id WHERE u.is_test=FALSE ${seasonFilter} ${spinDateFilter}`, params);
         const wins = await query<{ value: string }>(`SELECT COUNT(*)::text AS value FROM spins s JOIN users u ON u.id=s.user_id LEFT JOIN prizes p ON p.id=s.prize_id WHERE s.status='COMPLETED' AND p.kind<>'EMPTY' AND u.is_test=FALSE ${seasonFilter} ${spinDateFilter}`, params);
@@ -135,6 +149,12 @@ export const Route = createFileRoute("/api/admin/statistics")({
               d7Retained: retainedD7,
               d7Rate: eligibleD7 ? retainedD7 / eligibleD7 : 0,
             },
+          },
+          inventory: {
+            availablePrizes: Number(prizeInventory?.rows[0]?.prizes ?? 0),
+            availableEmpty: Number(prizeInventory?.rows[0]?.empty ?? 0),
+            bonusFreeSpins: Number(bonusSpinInventory.rows[0]?.remaining ?? 0),
+            bonusFreeSpinUsers: Number(bonusSpinInventory.rows[0]?.users ?? 0),
           },
           days,
           daily: {

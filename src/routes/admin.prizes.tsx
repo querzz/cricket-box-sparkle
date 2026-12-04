@@ -153,14 +153,16 @@ function AdminPrizes() {
   };
 
   const totals = useMemo(() => {
-    const winning = drafts.reduce((sum, prize) => sum + (prize.kind === "EMPTY" ? 0 : Math.max(0, prize.quantity)), 0);
-    const available = drafts.reduce((sum, prize) => sum + remaining(prize), 0);
-    const stars = drafts.filter((p) => p.kind === "STARS" || p.kind === "NFT").reduce((sum, p) => sum + p.amount * p.quantity, 0);
-    const premium = drafts.filter((p) => p.kind === "PREMIUM").reduce((sum, p) => sum + Math.max(0, p.quantity), 0);
-    const premiumCost = drafts.filter((p) => p.kind === "PREMIUM").reduce((sum, p) => sum + p.unitCost * Math.max(0, p.quantity), 0);
-    const moneyCost = drafts.filter((p) => p.kind === "MONEY").reduce((sum, p) => sum + p.unitCost * Math.max(0, p.quantity), 0);
-    const emptyTotal = drafts.filter((p) => p.kind === "EMPTY").reduce((sum, p) => sum + p.quantity, 0);
-    const emptyAvailable = drafts.filter((p) => p.kind === "EMPTY").reduce((sum, p) => sum + remaining(p), 0);
+    // Disabled prizes remain editable in the list, but are not part of the live draw inventory.
+    const activeDrafts = drafts.filter((prize) => prize.active);
+    const winning = activeDrafts.reduce((sum, prize) => sum + (prize.kind === "EMPTY" ? 0 : Math.max(0, prize.quantity)), 0);
+    const available = activeDrafts.reduce((sum, prize) => sum + remaining(prize), 0);
+    const stars = activeDrafts.filter((p) => p.kind === "STARS" || p.kind === "NFT").reduce((sum, p) => sum + p.amount * p.quantity, 0);
+    const premium = activeDrafts.filter((p) => p.kind === "PREMIUM").reduce((sum, p) => sum + Math.max(0, p.quantity), 0);
+    const premiumCost = activeDrafts.filter((p) => p.kind === "PREMIUM").reduce((sum, p) => sum + p.unitCost * Math.max(0, p.quantity), 0);
+    const moneyCost = activeDrafts.filter((p) => p.kind === "MONEY").reduce((sum, p) => sum + p.unitCost * Math.max(0, p.quantity), 0);
+    const emptyTotal = activeDrafts.filter((p) => p.kind === "EMPTY").reduce((sum, p) => sum + p.quantity, 0);
+    const emptyAvailable = activeDrafts.filter((p) => p.kind === "EMPTY").reduce((sum, p) => sum + remaining(p), 0);
     return { winning, available, stars, premium, premiumCost, moneyCost, emptyTotal, emptyAvailable };
   }, [drafts]);
 

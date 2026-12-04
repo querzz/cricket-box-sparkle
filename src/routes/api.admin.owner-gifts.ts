@@ -34,9 +34,17 @@ POST:async({request})=>{try{
   return row.rows[0];
  });
  const openUrl=process.env.APP_URL?.replace(/\/$/,'')??'';
+ const rewardNotice=rewardType==='STARS'?'⭐ '+amount+' Stars':rewardType==='FREE_SPIN'?'🎟️ '+amount+' бонусных прокруток':rewardType==='XP'?'✨ +'+amount+' XP':'';
+ const notification = [
+   '🎁 ТЕБЕ ПОДАРОК ОТ CRICKET BOX!',
+   gift,
+   message,
+   rewardNotice,
+   'Открой CRICKET BOX и забери свой подарок.',
+ ].filter(Boolean).join("\n\n");
  void sendTelegramNotification(
    telegramId,
-   '🎁 ТЕБЕ ПОДАРОК ОТ CRICKET BOX!\\n\\n'+gift+(message?'\\n'+message:'')+(rewardType==='STARS'?'\\n\\n⭐ '+amount+' Stars':rewardType==='FREE_SPIN'?'\\n\\n🎟️ '+amount+' бонусных прокруток':rewardType==='XP'?'\\n\\n✨ +'+amount+' XP':'')+'\\n\\nОткрой CRICKET BOX и забери свой подарок.',
+   notification,
    /^https:\/\//i.test(openUrl)?{inline_keyboard:[[{text:'🎁 Открыть подарок',web_app:{url:openUrl}}]]}:undefined,
  );
  return Response.json({ok:true,gift:{id:result.id,username:body.username||'—',telegramId,gift,status:'Подготовлен',message,createdAt:result.created_at,issuedAt:null,rewardType,amount:rewardType==='NOTE'?0:amount,rewardApplied:false},gifts:await readGifts()});

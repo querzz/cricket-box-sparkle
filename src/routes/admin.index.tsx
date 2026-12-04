@@ -16,7 +16,12 @@ export const Route = createFileRoute("/admin/")({
 type AdminSeason = { id: string; code: string; name: string; state: SeasonState; participants: number; spins: number; wins: number; days: number; paidPrice: number; dailyFree: boolean; isPaused: boolean; pausedAt: string | null; startsAt: string | null; endsAt: string | null };
 type DbSeason = { id: string; code: string; name: string; state: SeasonState; starts_at: string | null; ends_at: string | null; is_paused: boolean; paused_at: string | null; paid_spin_price: number; daily_free_spin: boolean; participants?: number; spins?: number; wins?: number };
 type DbPrize = { id: string; season_id: string; kind: string; amount: string | number; unit_cost: string | number; subtitle: string | null; quantity_total: number; quantity_remaining: number; metadata?: Record<string, unknown> | null };
-type StatsResponse = { ok: boolean; code?: string; metrics?: { participants: number; spins: number; wins: number } };
+type StatsResponse = {
+  ok: boolean;
+  code?: string;
+  metrics?: { participants: number; spins: number; wins: number };
+  inventory?: { availablePrizes: number; availableEmpty: number; bonusFreeSpins: number; bonusFreeSpinUsers: number };
+};
 type PrizeDraft = { id: string; dbId?: string; kind: "MONEY" | "PREMIUM" | "STARS" | "EMPTY"; title: string; subtitle: string; amount: number; quantity: number; unitCost: number; quantityTotal?: number };
 type Api<T> = { ok: boolean; seasons?: T; prizes?: T; season?: T; code?: string };
 
@@ -79,7 +84,7 @@ function AdminDashboard() {
   const [days, setDays] = useState(14);
   const [paidPrice, setPaidPrice] = useState(100);
   const [dailyFree, setDailyFree] = useState(true);
-  const [stats, setStats] = useState({ participants: 0, spins: 0, wins: 0 });
+  const [stats, setStats] = useState({ participants: 0, spins: 0, wins: 0, availablePrizes: 0, availableEmpty: 0, bonusFreeSpins: 0, bonusFreeSpinUsers: 0 });
   const [prizes, setPrizes] = useState<PrizeDraft[]>(BASE_PRIZES.map((p) => ({ ...p })));
 
   const current = seasons.find((season) => season.id === selectedId) ?? seasons.find((season) => season.state === "ACTIVE") ?? seasons[0];
@@ -116,7 +121,15 @@ function AdminDashboard() {
       const seasonQuery = seasonId ? `&seasonId=${encodeURIComponent(seasonId)}` : "";
       const data = await fetch(`/api/admin/statistics?scope=current${seasonQuery}&initData=${encodeURIComponent(initData())}`);
       const parsed = await data.json() as StatsResponse;
-      if (data.ok && parsed.ok && parsed.metrics) setStats({ participants: Number(parsed.metrics.participants ?? 0), spins: Number(parsed.metrics.spins ?? 0), wins: Number(parsed.metrics.wins ?? 0) });
+      if (data.ok && parsed.ok && parsed.metrics) setStats({
+        participants: Number(parsed.metrics.participants ?? 0),
+        spins: Number(parsed.metrics.spins ?? 0),
+        wins: Number(parsed.metrics.wins ?? 0),
+        availablePrizes: Number(parsed.inventory?.availablePrizes ?? 0),
+        availableEmpty: Number(parsed.inventory?.availableEmpty ?? 0),
+        bonusFreeSpins: Number(parsed.inventory?.bonusFreeSpins ?? 0),
+        bonusFreeSpinUsers: Number(parsed.inventory?.bonusFreeSpinUsers ?? 0),
+      });
     } finally { setStatsLoading(false); }
   }
 
@@ -202,8 +215,14 @@ function AdminDashboard() {
 
   return <AppShell title="Админ-панель" nav={false}><div className="space-y-5 pb-8">
     <GlassCard className="admin-hero border-primary/25 px-4 py-4" glow>
-      <div className="flex items-start justify-between gap-3"><div><p className="eyebrow">Панель управления</p><h1 className="mt-1 font-display text-xl uppercase">{current?.name ?? "Нет сезона"}</h1><div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/8 px-2.5 py-1 text-[10px] font-semibold"><span className="size-1.5 rounded-full bg-success" />{current ? (current.isPaused ? "На паузе" : stateLabel(current.state)) : "Ожидание"}</div></div><button type="button" onClick={() => { void loadSeasons(); void loadStats(); }} className="admin-icon-button" aria-label="Обновить"><RefreshCw className="size-4" /></button></div>
-      <div className="mt-4 grid grid-cols-3 gap-2"><Metric icon={Users} label="Участники" value={statsLoading ? "…" : String(stats.participants)} /><Metric icon={RotateCw} label="Прокрутки" value={statsLoading ? "…" : String(stats.spins)} /><Metric icon={Gift} label="Награды" value={statsLoading ? "…" : String(stats.wins)} /></div>
+      <div className="flex items-start justify-between gap-3"><div><p className="eyebrow">Панель управления</p><h1 className="mt-1 font-display text-xl uppercase">{current?.name ?? "Нет сезона"}</h1><div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/8 px-2.5 py-1 text-[10px] font-semibold"><span className="size-1.5 rounded-full bg-success" />{current ? (current.isPaused ? "На паузе" : stateLabel(current.state)) : "Ожидание"}</div></div><button type="button" onClick={() => { void loadSeasons(); void loadStats(current?.id); }} className="admin-icon-button" aria-label="Обновить"><RefreshCw className="size-4" /></button></div>
+      <div className="mt-4 grid grid-cols-3 gap-2"><Metric icon={Users} label="Участники" value={statsLoading ? "…" : String(stats.participants)} /><Metric icon={RotateCw} label="Прокрутки" value={statsLoading ? "…" : String(stats.spins)} /><Metric icon={Gift} label="Выигрыши" value={statsLoading ? "…" : String(stats.wins)} /></div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <InventoryMetric label="Призы в наличии" value={statsLoading ? "…" : String(stats.availablePrizes)} hint="активные" />
+        <InventoryMetric label="Пустые" value={statsLoading ? "…" : String(stats.availableEmpty)} hint="доступно" />
+        <InventoryMetric label="Бонусные Free Spin" value={statsLoading ? "…" : String(stats.bonusFreeSpins)} hint={`${stats.bonusFreeSpinUsers} аккаунтов`} />
+      </div>
+      <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground">Free Spin — накопленные бонусные прокрутки на аккаунтах. Ежедневная бесплатная попытка и платные прокрутки сюда не входят.</p>
     </GlassCard>
     {message && <GlassCard className="admin-alert admin-alert-success px-4 py-3 text-[11px]">{message}</GlassCard>}{error && <GlassCard className="admin-alert admin-alert-error px-4 py-3 text-[11px]">{error}</GlassCard>}
 
@@ -225,6 +244,7 @@ function AdminDashboard() {
 function stateLabel(state: SeasonState) { return ({ DRAFT: "Черновик", SCHEDULED: "Скоро старт", ACTIVE: "Активен", ENDING: "Скоро конец", CLOSED: "Завершён", PAYOUT: "Выплаты", ARCHIVED: "Архив" } as Record<SeasonState, string>)[state]; }
 function Metric({ label, value, icon: Icon }: { label: string; value: string; icon: ComponentType<{ className?: string }> }) { return <div className="admin-metric"><span className="grid size-7 place-items-center rounded-xl border border-glass-border bg-muted/10"><Icon className="size-3.5 text-primary-glow" /></span><div><p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground">{label}</p><p className="mt-0.5 font-display text-base">{value}</p></div></div>; }
 function PoolMetric({ label, value }: { label: string; value: string }) { return <div className="rounded-2xl border border-glass-border bg-muted/10 px-3 py-2.5"><p className="text-[9px] uppercase tracking-[0.12em] text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div>; }
+function InventoryMetric({ label, value, hint }: { label: string; value: string; hint: string }) { return <div className="min-w-0 rounded-xl border border-glass-border bg-muted/10 px-2.5 py-2"><p className="truncate text-[8px] uppercase tracking-[0.1em] text-muted-foreground">{label}</p><div className="mt-1 flex items-baseline justify-between gap-1"><p className="font-display text-sm">{value}</p><span className="truncate text-[8px] text-muted-foreground">{hint}</span></div></div>; }
 function ActionLink({ icon: Icon, title, text, href, primary = false }: { icon: ComponentType<{ className?: string }>; title: string; text: string; href: string; primary?: boolean }) { return <Link to={href as never} aria-label={title} className="press block h-full w-full text-left"><GlassCard className={`admin-action h-full px-3 py-3.5 ${primary ? "admin-action-primary" : ""}`}><span className="admin-action-icon"><Icon className="size-4 text-primary-glow" /></span><p className="mt-2 text-sm font-semibold">{title}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{text}</p></GlassCard></Link>; }
 function ActionCard({ icon: Icon, title, text, onClick }: { icon: ComponentType<{ className?: string }>; title: string; text: string; onClick: () => void }) { return <button type="button" onClick={onClick} className="press block h-full w-full text-left"><GlassCard className="admin-action h-full px-3 py-3.5"><span className="admin-action-icon"><Icon className="size-4 text-primary-glow" /></span><p className="mt-2 text-sm font-semibold">{title}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{text}</p></GlassCard></button>; }
 function Row({ label, children }: { label: string; children: ReactNode }) { return <label className="block"><span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</span>{children}</label>; }
