@@ -65,7 +65,7 @@ PATCH:async({request})=>{try{
     await appendStarsLedger(client,{userId:current.user_id,type:'ADMIN_CORRECTION',amount:value,balanceDelta:credited,seasonId:null,referenceId:id,idempotencyKey:'owner-gift:'+id,metadata:{source:'PERSONAL_GIFT',giftId:id,creditedAmount:credited,overflowAmount:value-credited}});
     if(value>credited)await appendStarsLedger(client,{userId:current.user_id,type:'CAPPED_OVERFLOW_BURNED',amount:-(value-credited),balanceDelta:0,referenceId:id,idempotencyKey:'owner-gift-overflow:'+id,metadata:{source:'PERSONAL_GIFT',giftId:id,creditedAmount:credited,overflowAmount:value-credited}});
    }else if(type==='FREE_SPIN'&&value>0)await client.query(`INSERT INTO user_state(user_id,bonus_free_spins) VALUES($1::uuid,$2) ON CONFLICT(user_id) DO UPDATE SET bonus_free_spins=LEAST(1000,user_state.bonus_free_spins+$2),updated_at=now()`,[current.user_id,value]);
-   else if(type==='XP'&&value>0){const xp=Number(user.rows[0].xp??0)+value;await client.query(`UPDATE users SET xp=$2,level=$3,updated_at=now() WHERE id=$1::uuid`,[current.user_id,xp,Math.max(1,Math.floor(xp/100)+1)]);}
+   else if(type==='XP'&&value>0){const xp=Number(user.rows[0].xp??0)+value;await client.query(`UPDATE users SET xp=$2,level=$3 WHERE id=$1::uuid`,[current.user_id,xp,Math.max(1,Math.floor(xp/100)+1)]);}
    await client.query(`INSERT INTO audit_logs(admin_id,action,entity_type,entity_id,after_data) VALUES($1::uuid,'PERSONAL_GIFT_REWARD_APPLIED','user',$2,$3::jsonb)`,[admin.id,current.user_id,JSON.stringify({giftId:id,rewardType:type,amount:value})]);
   }
   await client.query(`UPDATE owner_gifts SET status=$2,claimed_at=CASE WHEN $2='CLAIMED' THEN COALESCE(claimed_at,now()) ELSE claimed_at END,updated_at=now() WHERE id=$1::uuid`,[id,dbStatus]);

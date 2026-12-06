@@ -277,7 +277,7 @@ export const Route = createFileRoute("/api/session")({
                 const ownerGiftResult = await query<{id:string;title:string;message:string|null;reward_type:string;amount:number;created_at:string}>(
           `SELECT og.id::text,og.title,og.message,COALESCE(og.rewards->0->>'type','NOTE') AS reward_type,COALESCE((og.rewards->0->>'amount')::int,0) AS amount,og.created_at::text
              FROM owner_gifts og
-            WHERE og.user_id=$1::uuid AND og.status='SENT'
+            WHERE og.user_id=$1::uuid AND og.status IN ('SENT','OPENED')
             ORDER BY og.created_at DESC LIMIT 1`, [user.id]);
         const giftHistory = await query<{id:string;kind:string;title:string;amount:number;created_at:string}>(`SELECT id::text,kind,title,amount,created_at::text FROM daily_gift_claims WHERE user_id=$1::uuid ORDER BY created_at DESC LIMIT 30`, [user.id]);
         const rewards = [

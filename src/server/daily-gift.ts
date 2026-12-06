@@ -16,16 +16,14 @@ export type DailyGiftReward = {
 };
 
 export const DEFAULT_DAILY_GIFT_CONFIG: DailyGiftConfig = {
-  rewardChanceByTier: { ROOKIE: 8, VETERAN: 10, ELITE: 15 },
+  rewardChanceByTier: { ROOKIE: 30, VETERAN: 40, ELITE: 50 },
 };
 
 export const DAILY_GIFT_REWARDS: DailyGiftReward[] = [
   { kind: "STARS", amount: 10, title: "10 Stars", subtitle: "Stars зачислены на баланс.", weight: 14 },
   { kind: "STARS", amount: 15, title: "15 Stars", subtitle: "Stars зачислены на баланс.", weight: 4 },
   { kind: "STARS", amount: 25, title: "25 Stars", subtitle: "Неплохо! Stars зачислены на баланс.", weight: 1.5 },
-  { kind: "STARS", amount: 50, title: "50 Stars", subtitle: "Редкая находка!", weight: 0.4 },
-  { kind: "STARS", amount: 100, title: "100 Stars", subtitle: "Очень редкий приз! 🔥", weight: 0.1 },
-  { kind: "FREE_SPIN", amount: 1, title: "Бесплатная прокрутка", subtitle: "Дополнительная прокрутка сохранена.", weight: 15 },
+  { kind: "FREE_SPIN", amount: 1, title: "Бесплатная прокрутка", subtitle: "Дополнительная прокрутка сохранена.", weight: 25 },
   { kind: "XP", amount: 25, title: "+25 XP", subtitle: "Опыт добавлен. Продолжай прокачиваться.", weight: 13 },
   { kind: "XP", amount: 50, title: "+50 XP", subtitle: "Большой буст опыта!", weight: 2 },
 ];
