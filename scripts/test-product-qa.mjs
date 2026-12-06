@@ -91,6 +91,8 @@ const dailyGiftService = await read("src/server/daily-gift.ts");
 const ownerGiftCard = await read("src/components/kit/OwnerGiftCard.tsx");
 const participantsApi = await read("src/routes/api.admin.participants.ts");
 const participantsAdmin = await read("src/routes/admin.participants.tsx");
+const participantsApi = await read("src/routes/api.admin.participants.ts");
+const participantsAdmin = await read("src/routes/admin.participants.tsx");
 const economics = await read("src/routes/admin.economics.tsx");
 const payouts = await read("src/routes/admin.payouts.tsx");
 const i18n = await read("src/lib/i18n.ts");
@@ -101,6 +103,8 @@ const streakUi = await read("src/routes/admin.daily-streak.tsx");
 const streakCard = await read("src/components/kit/DailyStreakCard.tsx");
 
 assert(participantsApi.includes("Math.min(500") && participantsApi.includes("COUNT(*) OVER()::int AS total_count") && participantsAdmin.includes("&limit=500") && participantsAdmin.includes("setTotalCount(next.total)"), "admin participants list loads beyond the old 100-user cap and reports the full matching total");
+assert(participantsApi.includes("if (userId)") && participantsApi.includes("daily_gift_claims") && participantsApi.includes("season_streak_rewards") && participantsApi.includes("free_spin_campaign_claims") && participantsApi.includes("subscription_spin_offer_claims") && participantsApi.includes("ADMIN_FREE_SPINS_GRANTED"), "admin participant details return rewards from persisted reward sources");
+assert(participantsAdmin.includes("История пользователя") && participantsAdmin.includes("Награды") && participantsAdmin.includes("Загружаем награды") && participantsAdmin.includes("formatRewardDate"), "participant modal displays a dated, status-aware reward history");
 assert(draw.includes('t("draw.subscriptionPrompt")'), "draw uses the translated subscription prompt");
 assert(draw.includes("!snapshot.user.isSubscribed"), "draw checks subscription before showing free-spin availability");
 assert(draw.includes("snapshot.user.isSubscribed && freeSpins <= 0"), "used-free-spin warning is only shown to subscribed users");
