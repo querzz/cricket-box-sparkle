@@ -45,7 +45,7 @@ export interface Gift { state: GiftState; availableAt: string; }
 export interface DailyStreakChoice { type: "STARS" | "FREE_SPIN" | "DAILY_GIFT_BOOST" | "NEXT_SPIN_BOOST"; title: string; amount: number; }
 export interface DailyStreakSnapshot { enabled: boolean; totalDays: number; currentDay: number; visitedDays: number; currentStreak: number; visitedDayIndexes?: number[]; checkedInToday: boolean; eligibleForReward: boolean; rewardStars: number; cycleNo?: number; dayRewards?: number[]; day7Choices?: DailyStreakChoice[]; day7ChoiceAvailable?: boolean; closed?: boolean; stoppedReason?: string | undefined; }
 
-export interface ActivitySnapshot { points: number; pointsPerBonus: number; pointsToNext: number; progressPercent: number; reactions: number; comments: number; commentsToday: number; joins: number; activeDays: number; bonusSpinsGranted: number; bonusSpinsRemaining: number; maxBonusSpins: number; }
+export interface ActivitySnapshot { enabled: boolean; points: number; pointsPerBonus: number; pointsToNext: number; progressPercent: number; reactions: number; comments: number; commentsToday: number; joins: number; activeDays: number; bonusSpinsGranted: number; bonusSpinsRemaining: number; maxBonusSpins: number; }
 export interface Withdrawal { id: string; rewardTitle: string; amount: number; requestedAt: string; status: WithdrawalStatus; }
 
 export interface OwnerGift { id:string; title:string; message?:string; rewardType:"STARS"|"FREE_SPIN"|"XP"|"NOTE"; amount:number; createdAt:string; }
