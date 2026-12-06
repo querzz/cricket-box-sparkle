@@ -89,6 +89,8 @@ const ownerGiftApi = await read("src/routes/api.admin.owner-gifts.ts");
 const ownerGiftClaimApi = await read("src/routes/api.owner-gift.ts");
 const dailyGiftService = await read("src/server/daily-gift.ts");
 const ownerGiftCard = await read("src/components/kit/OwnerGiftCard.tsx");
+const participantsApi = await read("src/routes/api.admin.participants.ts");
+const participantsAdmin = await read("src/routes/admin.participants.tsx");
 const economics = await read("src/routes/admin.economics.tsx");
 const payouts = await read("src/routes/admin.payouts.tsx");
 const i18n = await read("src/lib/i18n.ts");
@@ -98,6 +100,7 @@ const streakApi = await read("src/routes/api.admin.daily-streak.ts");
 const streakUi = await read("src/routes/admin.daily-streak.tsx");
 const streakCard = await read("src/components/kit/DailyStreakCard.tsx");
 
+assert(participantsApi.includes("Math.min(500") && participantsApi.includes("COUNT(*) OVER()::int AS total_count") && participantsAdmin.includes("&limit=500") && participantsAdmin.includes("setTotalCount(next.total)"), "admin participants list loads beyond the old 100-user cap and reports the full matching total");
 assert(draw.includes('t("draw.subscriptionPrompt")'), "draw uses the translated subscription prompt");
 assert(draw.includes("!snapshot.user.isSubscribed"), "draw checks subscription before showing free-spin availability");
 assert(draw.includes("snapshot.user.isSubscribed && freeSpins <= 0"), "used-free-spin warning is only shown to subscribed users");

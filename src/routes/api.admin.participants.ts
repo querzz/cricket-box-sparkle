@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/admin/participants")({
           const search = (url.searchParams.get("search") ?? "").trim();
           const seasonId = (url.searchParams.get("seasonId") ?? "").trim();
           const allSeasons = url.searchParams.get("all") === "1";
-          const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 50)));
+          const limit = Math.min(500, Math.max(1, Number(url.searchParams.get("limit") ?? 50)));
           if (!initData) return Response.json({ ok: false, code: "INIT_DATA_MISSING" }, { status: 400 });
           await authenticateAdmin(initData);
 
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/admin/participants")({
           const result = await query<{
             id: string; telegram_id: string; username: string | null; first_name: string; last_name: string | null;
             created_at: string; last_seen_at: string; is_premium: boolean; xp: number; level: number;
-            spins: number; free_spins: number; paid_spins: number; rewards: number; stars_balance: number; last_activity: string | null;
+            spins: number; free_spins: number; paid_spins: number; rewards: number; stars_balance: number; last_activity: string | null; total_count: number;
           }>(
             `WITH current_season AS (
                SELECT CASE WHEN $5 THEN NULL ELSE COALESCE($3::uuid, (
@@ -62,7 +62,8 @@ export const Route = createFileRoute("/api/admin/participants")({
                     u.created_at::text, u.last_seen_at::text, u.is_premium, u.xp, u.level,
                     COALESCE(ss.spins,0)::int AS spins, COALESCE(ss.free_spins,0)::int AS free_spins,
                     COALESCE(ss.paid_spins,0)::int AS paid_spins, COALESCE(rs.rewards,0)::int AS rewards,
-                    COALESCE(us.stars_balance,0)::int AS stars_balance, ss.last_activity::text
+                    COALESCE(us.stars_balance,0)::int AS stars_balance, ss.last_activity::text,
+                    COUNT(*) OVER()::int AS total_count
                FROM users u
                LEFT JOIN user_state us ON us.user_id=u.id
                LEFT JOIN spin_stats ss ON ss.user_id=u.id
@@ -78,6 +79,7 @@ export const Route = createFileRoute("/api/admin/participants")({
           return Response.json({
             ok: true,
             seasonId: seasonId || null,
+            total: Number(result.rows[0]?.total_count ?? 0),
             participants: result.rows.map((row) => ({
               id: row.id,
               telegramId: row.telegram_id,
