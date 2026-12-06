@@ -13,7 +13,7 @@ export function createInitialSnapshot(): SessionSnapshot {
     stars: { amount: 125, max: STARS_MAX },
     spin: { freeSpins: 1, paidSpinPrice: 100, totalSpins: 0 },
     gift: { state: "AVAILABLE", availableAt: new Date(now).toISOString() },
-    activity: { points: 0, pointsPerBonus: 10, pointsToNext: 10, progressPercent: 0, reactions: 0, comments: 0, joins: 0, activeDays: 0, bonusSpinsGranted: 0, bonusSpinsRemaining: 0, maxBonusSpins: 20 },
+    activity: { points: 0, pointsPerBonus: 10, pointsToNext: 10, progressPercent: 0, reactions: 0, comments: 0, commentsToday: 0, joins: 0, activeDays: 0, bonusSpinsGranted: 0, bonusSpinsRemaining: 0, maxBonusSpins: 20 },
     prizes: [
       { id: "p_money", kind: "MONEY", title: "500 грн", remaining: 1, total: 1, weight: 1, amount: 500 },
       { id: "p_prem3", kind: "PREMIUM", title: "Telegram Premium", subtitle: "3 месяца", remaining: 1, total: 1, weight: 1 },

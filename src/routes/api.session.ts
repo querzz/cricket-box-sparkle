@@ -124,10 +124,11 @@ export const Route = createFileRoute("/api/session")({
         const closedSeason = ["CLOSED","PAYOUT","ARCHIVED"].includes(season.state);
         const effectiveEnd = closedSeason && season.closed_at ? season.closed_at : season.ends_at;
 
-        const activityResult = await query<{ points:string; reactions:string; comments:string; joins:string; active_days:string }>(
+        const activityResult = await query<{ points:string; reactions:string; comments:string; comments_today:string; joins:string; active_days:string }>(
           `SELECT COALESCE(SUM(activity_points),0)::text AS points,
                   COUNT(*) FILTER (WHERE event_type='REACTION')::text AS reactions,
                   COUNT(*) FILTER (WHERE event_type='COMMENT')::text AS comments,
+                  COUNT(*) FILTER (WHERE event_type='COMMENT' AND occurred_at>=date_trunc('day',now()))::text AS comments_today,
                   COUNT(*) FILTER (WHERE event_type='JOIN')::text AS joins,
                   COUNT(DISTINCT occurred_at::date)::text AS active_days
              FROM channel_activity
@@ -292,7 +293,7 @@ export const Route = createFileRoute("/api/session")({
         const nextGift = giftedRecently && claimedAt ? new Date(claimedAt.getTime()+GIFT_COOLDOWN_MS) : new Date();
         const activityPercent = activityPoints >= MAX_ACTIVITY_BONUS_SPINS * ACTIVITY_POINTS_PER_SPIN ? 100 : Math.round(((activityPoints % ACTIVITY_POINTS_PER_SPIN) / ACTIVITY_POINTS_PER_SPIN) * 100);
         const activityPointsToNext = activityPoints >= MAX_ACTIVITY_BONUS_SPINS * ACTIVITY_POINTS_PER_SPIN ? 0 : ACTIVITY_POINTS_PER_SPIN - (activityPoints % ACTIVITY_POINTS_PER_SPIN);
-        const currentActivityRemaining = Math.min(MAX_ACTIVITY_BONUS_SPINS, Math.max(0, activityIssued - activityUsed + (targetActivityBonusSpins > activityIssued ? targetActivityBonusSpins - activityIssued : 0)));
+        const currentActivityRemaining = Math.min(MAX_ACTIVITY_BONUS_SPINS, Math.max(0, activityIssued - activityUsed));
 
         return Response.json({ ok:true, snapshot:{
           user:{id:user.id,veteranTier,username:user.username?`@${user.username.replace(/^@/,"")}`:"@username",avatarUrl,isParticipant,isSubscribed,xp:Number(user.xp??0),level:levelInfo.level,levelTitle:levelInfo.title,levelProgress:levelInfo.progressPercent,nextLevelXp:levelInfo.nextLevelXp,levelBenefit:levelInfo.benefit},
@@ -302,7 +303,7 @@ export const Route = createFileRoute("/api/session")({
           gift:{state:giftedRecently?"COOLDOWN":live&&!season.is_paused&&isSubscribed&&isParticipant?"AVAILABLE":"LOCKED",availableAt:nextGift.toISOString()},
           streak:{...dailyStreak,visitedDayIndexes:streakDays},
           ownerGift: ownerGiftResult.rows[0] ? {id:ownerGiftResult.rows[0].id,title:ownerGiftResult.rows[0].title,message:ownerGiftResult.rows[0].message??undefined,rewardType:ownerGiftResult.rows[0].reward_type as "STARS"|"FREE_SPIN"|"XP"|"NOTE",amount:Number(ownerGiftResult.rows[0].amount??0),createdAt:ownerGiftResult.rows[0].created_at} : null,
-          activity:{enabled:activityEnabled,points:activityPoints,pointsPerBonus:ACTIVITY_POINTS_PER_SPIN,pointsToNext:activityPointsToNext,progressPercent:activityPercent,reactions:Number(activityResult.rows[0]?.reactions??0),comments:Number(activityResult.rows[0]?.comments??0),joins:Number(activityResult.rows[0]?.joins??0),activeDays:Number(activityResult.rows[0]?.active_days??0),bonusSpinsGranted:Math.min(MAX_ACTIVITY_BONUS_SPINS,Math.max(activityIssued,targetActivityBonusSpins)),bonusSpinsRemaining:currentActivityRemaining,maxBonusSpins:MAX_ACTIVITY_BONUS_SPINS},
+          activity:{enabled:activityEnabled,points:activityPoints,pointsPerBonus:ACTIVITY_POINTS_PER_SPIN,pointsToNext:activityPointsToNext,progressPercent:activityPercent,reactions:Number(activityResult.rows[0]?.reactions??0),comments:Number(activityResult.rows[0]?.comments??0),commentsToday:Number(activityResult.rows[0]?.comments_today??0),joins:Number(activityResult.rows[0]?.joins??0),activeDays:Number(activityResult.rows[0]?.active_days??0),bonusSpinsGranted:Math.min(MAX_ACTIVITY_BONUS_SPINS,activityIssued),bonusSpinsRemaining:currentActivityRemaining,maxBonusSpins:MAX_ACTIVITY_BONUS_SPINS},
           prizes:prizeResult.rows.map((p)=>({id:p.id,kind:p.kind==="FREE_SPIN"?"FREE_SPIN":p.kind,title:p.title,subtitle:p.subtitle??undefined,remaining:p.quantity_remaining,total:p.quantity_total,weight:Number(p.metadata?.weight??1),active:true,imageUrl:p.image_url??undefined})),
           rewards,
           leaderboard:leaderboardResult.rows.map((r)=>({rank:r.rank,userId:r.user_id,username:r.username?`@${r.username.replace(/^@/,"")}`:"@username",spins:r.spins_count,wins:r.wins_count,starsWon:Number(r.stars_won??0),level:Number(r.level??1),isCurrentUser:r.user_id===user.id})),
