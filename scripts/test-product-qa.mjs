@@ -103,6 +103,9 @@ assert(draw.includes("!snapshot.user.isSubscribed"), "draw checks subscription b
 assert(draw.includes("snapshot.user.isSubscribed && freeSpins <= 0"), "used-free-spin warning is only shown to subscribed users");
 assert(home.includes('t("home.unsubscribedNote")'), "home uses the translated subscription requirement");
 assert(session.includes("dailyAvailable = season.daily_free_spin && live && isSubscribed && isParticipant"), "session grants daily free spin only to eligible subscribed participants");
+assert(session.includes("comments_today") && session.includes("event_type='COMMENT' AND occurred_at>=date_trunc('day',now())"), "session exposes comments counted today using the same database-day boundary as the bot");
+assert(session.includes("activityIssued - activityUsed") && !session.includes("targetActivityBonusSpins > activityIssued ? targetActivityBonusSpins - activityIssued : 0"), "activity balance shows only already-issued spins, not pending/unissued points");
+assert(home.includes("Комментарии сегодня") && home.includes("Заработано") && home.includes("Спины в запасе") && home.includes("До следующего спина"), "home activity card explains daily comments, season-earned spins, saved spins and next milestone");
 assert(session.includes("freeSpins = dailyAvailable + bonusFreeSpins"), "session composes available free spins from server state");
 assert(seasonUi.includes("const finished = state === \"CLOSED\" || state === \"PAYOUT\" || state === \"ARCHIVED\""), "finished season states are handled");
 assert(seasonUi.includes("canSpin: live && !paused && subscribed"), "spin access is disabled outside live, paused, or unsubscribed state");
