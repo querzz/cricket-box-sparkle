@@ -96,6 +96,8 @@ const payouts = await read("src/routes/admin.payouts.tsx");
 const i18n = await read("src/lib/i18n.ts");
 const ru = await read("src/locales/ru.json");
 const streakService = await read("src/server/daily-streak.ts");
+const streakClaimApi = await read("src/routes/api.streak.claim.ts");
+const cricketApi = await read("src/services/cricket-api.ts");
 const streakApi = await read("src/routes/api.admin.daily-streak.ts");
 const streakUi = await read("src/routes/admin.daily-streak.tsx");
 const streakCard = await read("src/components/kit/DailyStreakCard.tsx");
@@ -211,6 +213,9 @@ assert(streakCard.includes("Серия") && streakCard.includes("дней под
 assert(streakUi.includes("Daily Streak") && streakUi.includes("Без пропусков") && streakUi.includes("Готовы к дню 7"), "admin daily streak dashboard exposes key metrics");
 assert(streakApi.includes("season_daily_checkins") && streakApi.includes("eligibleForReward"), "admin daily streak API reads real season check-ins");
 assert(streakService.includes("eligibleForReward") && streakService.includes("rewardStars = 10"), "7-day streak eligibility and 10 Stars reward schedule are tracked");
+assert(streakClaimApi.includes("SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE") && streakClaimApi.includes("SELECT is_subscribed,is_participant FROM user_state WHERE user_id=$1::uuid FOR UPDATE") && !streakClaimApi.includes("LEFT JOIN user_state"), "day-7 claim locks users and user_state separately; PostgreSQL does not allow FOR UPDATE on the nullable side of a LEFT JOIN");
+assert(streakClaimApi.includes("INSERT INTO user_state(user_id) VALUES($1::uuid) ON CONFLICT(user_id) DO NOTHING") && streakClaimApi.includes("Object.hasOwn(CHOICES,body.choice)"), "day-7 claim initializes user state and validates the selected reward safely");
+assert(cricketApi.includes("STREAK_NOT_READY") && cricketApi.includes("SEASON_PAUSED"), "daily streak claim returns clear messages for season and eligibility errors");
 assert(prizeAdmin.includes('p.kind === "STARS" || p.kind === "NFT"'), "NFT value is included in Stars fund totals");
 assert(economics.includes("Всё в норме") && economics.includes("Риск убытка") && !economics.includes("dry-run"), "economics admin is localized for non-technical admins");
 assert(ownerGiftApi.includes("sendTelegramNotification") && ownerGiftApi.includes("Открой CRICKET BOX и забери свой подарок"), "owner gift creation notifies the recipient through the bot");
