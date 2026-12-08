@@ -96,6 +96,7 @@ const payouts = await read("src/routes/admin.payouts.tsx");
 const i18n = await read("src/lib/i18n.ts");
 const ru = await read("src/locales/ru.json");
 const streakService = await read("src/server/daily-streak.ts");
+const seasonRollover = await read("src/server/season-rollover.ts");
 const streakClaimApi = await read("src/routes/api.streak.claim.ts");
 const cricketApi = await read("src/services/cricket-api.ts");
 const streakApi = await read("src/routes/api.admin.daily-streak.ts");
@@ -216,6 +217,10 @@ assert(streakService.includes("eligibleForReward") && streakService.includes("re
 assert(streakClaimApi.includes("SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE") && streakClaimApi.includes("SELECT is_subscribed,is_participant FROM user_state WHERE user_id=$1::uuid FOR UPDATE") && !streakClaimApi.includes("LEFT JOIN user_state"), "day-7 claim locks users and user_state separately; PostgreSQL does not allow FOR UPDATE on the nullable side of a LEFT JOIN");
 assert(streakClaimApi.includes("INSERT INTO user_state(user_id) VALUES($1::uuid) ON CONFLICT(user_id) DO NOTHING") && streakClaimApi.includes("Object.hasOwn(CHOICES,body.choice)"), "day-7 claim initializes user state and validates the selected reward safely");
 assert(cricketApi.includes("STREAK_NOT_READY") && cricketApi.includes("SEASON_PAUSED"), "daily streak claim returns clear messages for season and eligibility errors");
+assert(dbSchema.includes("CREATE TABLE IF NOT EXISTS season_streak_rollovers") && seasonRollover.includes("prepareSeasonStreakRollovers") && seasonRollover.includes("ON CONFLICT(user_id,source_season_id,cycle_no) DO NOTHING"), "unclaimed day-seven streak choices are persisted once for later seasons");
+assert(session.includes("day7ChoiceRollover") && session.includes("day7CarryoverCount") && session.includes("prepareSeasonStreakRollovers"), "session exposes pending streak rewards carried from a closed season");
+assert(streakClaimApi.includes("season_streak_rollovers") && streakClaimApi.includes("claimed_in_season_id") && streakClaimApi.includes("claimedInSeasonId"), "day-seven choice can be redeemed in a later season while remaining linked to its source season");
+assert(session.includes("bonus_free_spins") && !session.includes("SET bonus_free_spins=0") && spin.includes("bonus_free_spins=GREATEST(0,bonus_free_spins-1)"), "unused bonus free spins remain in the global account balance when a new season starts");
 assert(prizeAdmin.includes('p.kind === "STARS" || p.kind === "NFT"'), "NFT value is included in Stars fund totals");
 assert(economics.includes("Всё в норме") && economics.includes("Риск убытка") && !economics.includes("dry-run"), "economics admin is localized for non-technical admins");
 assert(ownerGiftApi.includes("sendTelegramNotification") && ownerGiftApi.includes("Открой CRICKET BOX и забери свой подарок"), "owner gift creation notifies the recipient through the bot");

@@ -53,6 +53,19 @@ CREATE TABLE IF NOT EXISTS season_streak_rewards (
   UNIQUE (season_id,user_id,cycle_no,day_index)
 );
 CREATE INDEX IF NOT EXISTS idx_season_streak_rewards_user ON season_streak_rewards(user_id,season_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS season_streak_rollovers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source_season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  cycle_no INTEGER NOT NULL DEFAULT 1 CHECK (cycle_no >= 1),
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','CLAIMED')),
+  claimed_in_season_id UUID REFERENCES seasons(id) ON DELETE SET NULL,
+  reward_id UUID REFERENCES season_streak_rewards(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  claimed_at TIMESTAMPTZ,
+  UNIQUE (user_id,source_season_id,cycle_no)
+);
+CREATE INDEX IF NOT EXISTS idx_season_streak_rollovers_user_pending ON season_streak_rollovers(user_id,status,created_at);
 
 CREATE TABLE IF NOT EXISTS daily_gift_claims (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('NOTHING','STARS','FREE_SPIN','XP')), amount INTEGER NOT NULL DEFAULT 0 CHECK (amount >= 0), title TEXT NOT NULL, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now()

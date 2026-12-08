@@ -8,6 +8,7 @@ import { getLevelInfo } from "@/lib/levels";
 import { getTelegramChannelMembership } from "@/server/telegram-channel";
 import { grantActiveFreeSpinCampaigns } from "@/server/free-spin-campaigns";
 import { getCurrentSeasonDay, summarizeCheckins } from "@/server/daily-streak";
+import { prepareSeasonStreakRollovers } from "@/server/season-rollover";
 import { getVeteranTier, grantVeteranBonusIfDue } from "@/server/veteran";
 
 const MAX_STARS = 500;
@@ -153,6 +154,7 @@ export const Route = createFileRoute("/api/session")({
           );
           const current = locked.rows[0];
           if (!current) throw new Error("USER_STATE_NOT_FOUND");
+          const streakRolloverCount = liveSeason ? await prepareSeasonStreakRollovers(client, user.id, season.id) : 0;
 
           let activityIssued = Number(current.activity_bonus_spins_issued ?? 0);
           let bonusFreeSpins = Math.max(0, Number(current.bonus_free_spins ?? 0));
@@ -216,7 +218,7 @@ export const Route = createFileRoute("/api/session")({
             await client.query(`UPDATE user_state SET is_subscribed=$2,updated_at=now() WHERE user_id=$1::uuid`, [user.id, membership]);
           }
           const balance = await client.query<{stars_balance:number}>(`SELECT stars_balance FROM user_state WHERE user_id=$1::uuid`, [user.id]);
-          return { isSubscribed: membership ?? current.is_subscribed, isParticipant: current.is_participant, bonusFreeSpins, activityIssued, dailyGiftClaimedAt: storedState.daily_gift_claimed_at, starsBalance: Number(balance.rows[0]?.stars_balance ?? 0) };
+          return { isSubscribed: membership ?? current.is_subscribed, isParticipant: current.is_participant, bonusFreeSpins, activityIssued, streakRolloverCount, dailyGiftClaimedAt: storedState.daily_gift_claimed_at, starsBalance: Number(balance.rows[0]?.stars_balance ?? 0) };
         });
 
         const isParticipant = activityState.isParticipant;
@@ -231,6 +233,13 @@ export const Route = createFileRoute("/api/session")({
         const streakTotalDays = 7;
         const streakCurrentDay = Math.min(7, Math.max(0, getCurrentSeasonDay(season.starts_at,effectiveEnd)));
         const streakInfo = getStreakCycleInfo(streakDays,streakCurrentDay);
+        const currentDay7Claimed = liveSeason && streakInfo.currentStreak >= 7
+          ? Boolean((await query<{exists:boolean}>(
+              "SELECT EXISTS(SELECT 1 FROM season_streak_rewards WHERE season_id=$1::uuid AND user_id=$2::uuid AND cycle_no=$3 AND day_index=7) AS exists",
+              [season.id,user.id,streakInfo.cycleNo],
+            )).rows[0]?.exists)
+          : false;
+        const day7CarryoverCount = activityState.streakRolloverCount;
         const dailyStreak = {
           ...summarizeCheckins(streakDays,streakTotalDays,streakCurrentDay,10),
           cycleNo: streakInfo.cycleNo,
@@ -241,10 +250,9 @@ export const Route = createFileRoute("/api/session")({
             {type:"DAILY_GIFT_BOOST",title:"+20% к шансу Daily Gift",amount:20},
             {type:"NEXT_SPIN_BOOST",title:"Буст на следующую прокрутку",amount:1},
           ],
-          day7ChoiceAvailable: liveSeason && streakInfo.currentStreak>=7 && !(await query<{exists:boolean}>(
-            "SELECT EXISTS(SELECT 1 FROM season_streak_rewards WHERE season_id=$1::uuid AND user_id=$2::uuid AND cycle_no=$3 AND day_index=7) AS exists",
-            [season.id,user.id,streakInfo.cycleNo],
-          )).rows[0]?.exists,
+          day7ChoiceAvailable: liveSeason && (day7CarryoverCount > 0 || (streakInfo.currentStreak >= 7 && !currentDay7Claimed)),
+          day7ChoiceRollover: day7CarryoverCount > 0,
+          day7CarryoverCount,
           closed: closedSeason,
           stoppedReason: closedSeason ? "Сезон завершён — серия остановлена." : undefined,
         };
