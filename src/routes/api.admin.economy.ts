@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query } from "@/server/db";
 import { buildEconomyMetrics } from "@/server/season-economy";
 import { buildDynamicWeights } from "@/server/dynamic-prize-selection";
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/api/admin/economy")({
     GET: async ({ request }) => {
       try {
         const url = new URL(request.url);
-        await authenticateAdmin(url.searchParams.get("initData") ?? "");
+        await authenticateAdmin(getTelegramInitData(request));
         const seasonId = url.searchParams.get("seasonId") ?? "";
         const history = Math.min(50, Math.max(0, Number(url.searchParams.get("history") ?? 0) || 0));
         if (!seasonId) return Response.json({ ok: false, code: "INVALID_SEASON" }, { status: 400 });
