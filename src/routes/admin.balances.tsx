@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Minus, Plus, RefreshCw, Send, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -14,7 +15,7 @@ type Api={ok:boolean;role?:"OWNER"|"ADMIN";users?:User[];summary?:{totalStars:nu
 function initData(){return typeof window==="undefined"?"":(window as Window & {Telegram?:{WebApp?:{initData?:string}}}).Telegram?.WebApp?.initData?.trim()??"";}
 
 async function request(url:string,method:"GET"|"POST"="GET",body?:Record<string,unknown>){
-  const response=await fetch(url,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify({...body,initData:initData()})}:{})});
+  const response=await adminApiFetch(url,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify({...body,initData:initData()})}:{})});
   const data=await response.json() as Api;
   if(!response.ok||!data.ok) throw new Error(data.code??"REQUEST_FAILED");
   return data;
@@ -31,7 +32,7 @@ function BalancesScreen(){
   async function load(){
     setLoading(true);setError("");
     try{
-      const data=await request("/api/admin/balances?initData="+encodeURIComponent(initData())+"&search="+encodeURIComponent(search)+"&filter="+encodeURIComponent(filter)+"&sort="+encodeURIComponent(sort));
+      const data=await request("/api/admin/balances?search="+encodeURIComponent(search)+"&filter="+encodeURIComponent(filter)+"&sort="+encodeURIComponent(sort));
       setUsers(data.users??[]);setSummary(data.summary??{totalStars:0,usersWithBalance:0,usersTotal:0,averageBalance:0});setAdminRole(data.role==="OWNER"?"OWNER":"ADMIN");
     }catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить балансы.");}
     finally{setLoading(false);}
