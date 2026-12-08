@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { validateTelegramInitData } from "@/server/auth/telegram";
+import { getTelegramInitData, validateTelegramInitData } from "@/server/auth/telegram";
 import { requireBotToken } from "@/server/config";
 import { query } from "@/server/db";
 import { enforceRateLimit, RateLimitError } from "@/server/rate-limit";
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/payment/status")({
     GET: async ({ request }) => {
       try {
         const url = new URL(request.url);
-        const initData = (url.searchParams.get("initData") ?? "").trim();
+        const initData = getTelegramInitData(request);
         const payload = (url.searchParams.get("payload") ?? "").trim();
         if (!initData) return Response.json({ ok: false, code: "INIT_DATA_MISSING" }, { status: 400 });
         if (!payload || !payload.startsWith("paidspin:v1:")) return Response.json({ ok: false, code: "INVALID_PAYLOAD" }, { status: 400 });

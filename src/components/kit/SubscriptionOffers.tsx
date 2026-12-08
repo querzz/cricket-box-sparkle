@@ -32,7 +32,7 @@ export function SubscriptionOffers({ primarySubscribed, onClaimed }: { primarySu
   const [message, setMessage] = useState("");
 
   async function load() {
-    const response = await fetch("/api/subscription-offers?initData=" + encodeURIComponent(initData()));
+    const response = await fetch("/api/subscription-offers", { headers: { "x-telegram-init-data": initData() }, cache: "no-store" });
     const data = await response.json() as Api;
     if (!response.ok || !data.ok) throw new Error(data.code ?? "REQUEST_FAILED");
     setOffers(data.offers ?? []);

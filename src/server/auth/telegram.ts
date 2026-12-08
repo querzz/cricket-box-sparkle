@@ -1,6 +1,11 @@
 import { enforceRateLimit } from "@/server/rate-limit";
 import { constantTimeEqual } from "@/server/security";
 
+/** Read Telegram WebApp initData from a request header, never from the URL. */
+export function getTelegramInitData(request: Request): string {
+  return (request.headers.get("x-telegram-init-data") ?? "").trim();
+}
+
 type TelegramInitDataUser = {
   id: number;
   first_name?: string;

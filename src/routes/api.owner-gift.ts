@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { validateTelegramInitData } from '@/server/auth/telegram';
+import { getTelegramInitData, validateTelegramInitData } from '@/server/auth/telegram';
 import { requireBotToken } from '@/server/config';
 import { withTransaction } from '@/server/db';
 import { appendStarsLedger, STARS_MAX_BALANCE } from '@/server/stars-ledger';
@@ -7,7 +7,7 @@ import { appendStarsLedger, STARS_MAX_BALANCE } from '@/server/stars-ledger';
 export const Route=createFileRoute('/api/owner-gift')({server:{handlers:{
 GET:async({request})=>{
  try{
-  const url=new URL(request.url);const v=await validateTelegramInitData((url.searchParams.get('initData')??'').trim(),requireBotToken());const tg=v.user;if(!tg?.id)throw new Error('TELEGRAM_USER_MISSING');
+  const initData=getTelegramInitData(request);const v=await validateTelegramInitData(initData,requireBotToken());const tg=v.user;if(!tg?.id)throw new Error('TELEGRAM_USER_MISSING');
   const rows=await withTransaction(async client=>await client.query<{id:string;title:string;message:string|null;reward_type:string;amount:number;created_at:string}>(`SELECT og.id::text,og.title,og.message,COALESCE(og.rewards->0->>'type','NOTE') AS reward_type,COALESCE((og.rewards->0->>'amount')::int,0) AS amount,og.created_at::text FROM owner_gifts og JOIN users u ON u.id=og.user_id WHERE u.telegram_id=$1 AND og.status IN ('SENT','OPENED') ORDER BY og.created_at DESC LIMIT 1`,[tg.id]));
   return Response.json({ok:true,gift:rows.rows[0]?{id:rows.rows[0].id,title:rows.rows[0].title,message:rows.rows[0].message??undefined,rewardType:rows.rows[0].reward_type,amount:Number(rows.rows[0].amount??0),createdAt:rows.rows[0].created_at}:null});
  }catch(error){const code=error instanceof Error?error.message:'OWNER_GIFT_FAILED';return Response.json({ok:false,code},{status:400});}
