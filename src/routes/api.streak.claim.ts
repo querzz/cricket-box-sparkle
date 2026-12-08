@@ -72,7 +72,7 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
         }
         const cfg=CHOICES[choice];
         const lockedState=userState.rows[0];
-        let grantedAmount=cfg.amount;
+        let grantedAmount: number = cfg.amount;
         if(choice==='FREE_SPIN') grantedAmount=Math.min(cfg.amount,Math.max(0,1000-Number(lockedState.bonus_free_spins??0)));
         if(choice==='DAILY_GIFT_BOOST'){
           const currentBoost=lockedState.daily_gift_boost_season_id===s.id?Number(lockedState.daily_gift_chance_boost_pct??0):0;
