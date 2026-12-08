@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -84,8 +85,8 @@ function initData() {
 }
 
 async function loadStats(period: Period, days = 7) {
-  const response = await fetch(
-    `/api/admin/statistics?scope=${period}&days=${days}&initData=${encodeURIComponent(initData())}`,
+  const response = await adminApiFetch(
+    `/api/admin/statistics?scope=${period}&days=${days}`,
   );
   const data = (await response.json()) as Stats & { code?: string };
   if (!response.ok || !data.ok) {
