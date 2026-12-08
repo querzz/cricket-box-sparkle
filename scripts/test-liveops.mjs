@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { prepareSeasonStreakRollovers } from "../src/server/season-rollover.ts";
 
 const { Client } = pg;
 const envPath = path.resolve(process.cwd(), ".env");
@@ -24,8 +25,8 @@ try {
   await db.connect();
   await db.query(await fs.readFile(path.resolve(process.cwd(), "db/schema.sql"), "utf8"));
 
-  const objects = await db.query(`SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY($1::text[])`, [["season_drop_events", "season_economy_snapshots"]]);
-  assert(objects.rowCount === 2, "LiveOps and economy snapshot tables exist");
+  const objects = await db.query(`SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY($1::text[])`, [["season_drop_events", "season_economy_snapshots", "season_streak_rollovers"]]);
+  assert(objects.rowCount === 3, "LiveOps, economy snapshots and season rollover tables exist");
 
   await db.query("BEGIN");
   transactionStarted = true;
@@ -52,6 +53,42 @@ try {
   // expired ENDING seasons are closed before a due SCHEDULED season is activated.
   const dueSeasonResult = await db.query(`INSERT INTO seasons(code,name,state,starts_at,ends_at,paid_spin_price,created_by) VALUES($1,'Due Season','SCHEDULED',now()-interval '1 minute',now()+interval '1 day',100,$2) RETURNING id,state`, [`DUE-${suffix}`, admin]);
   const dueSeason = dueSeasonResult.rows[0].id;
+
+  // A player who checked in for days 1–7 but did not select the day-seven
+  // reward before the old season closed must retain one pending choice.
+  await db.query(
+    `INSERT INTO season_daily_checkins(season_id,user_id,day_index)
+     SELECT $1::uuid,$2::uuid,generate_series FROM generate_series(1,7)`,
+    [season,user],
+  );
+  const rolloverCountFirst = await prepareSeasonStreakRollovers(db,user,dueSeason);
+  const rolloverCountSecond = await prepareSeasonStreakRollovers(db,user,dueSeason);
+  assert(rolloverCountFirst===1 && rolloverCountSecond===1, "unclaimed day-seven reward carries forward once and remains pending");
+  const pendingRollover = await db.query(
+    `SELECT id::text,source_season_id::text,cycle_no,status
+       FROM season_streak_rollovers
+      WHERE user_id=$1::uuid AND source_season_id=$2::uuid`,
+    [user,season],
+  );
+  assert(pendingRollover.rows[0]?.status==="PENDING" && Number(pendingRollover.rows[0]?.cycle_no)===1, "carried streak choice keeps its source season and cycle");
+  const carriedReward = await db.query(
+    `INSERT INTO season_streak_rewards(season_id,user_id,cycle_no,day_index,reward_type,amount,metadata)
+     VALUES($1::uuid,$2::uuid,1,7,'FREE_SPIN',1,'{"source":"DAILY_STREAK_DAY_7","rolledOver":true}'::jsonb)
+     RETURNING id::text`,
+    [season,user],
+  );
+  await db.query(
+    `UPDATE season_streak_rollovers
+        SET status='CLAIMED',claimed_in_season_id=$2::uuid,reward_id=$3::uuid,claimed_at=now()
+      WHERE id=$1::uuid`,
+    [pendingRollover.rows[0].id,dueSeason,carriedReward.rows[0].id],
+  );
+  const pendingAfterClaim = await db.query(
+    `SELECT COUNT(*)::int AS count FROM season_streak_rollovers WHERE user_id=$1::uuid AND status='PENDING'`,
+    [user],
+  );
+  assert(pendingAfterClaim.rows[0].count===0, "claimed day-seven rollover is no longer offered again");
+
   const endingSeasonResult = await db.query(`INSERT INTO seasons(code,name,state,starts_at,ends_at,paid_spin_price,created_by) VALUES($1,'Ending Season','ENDING',now()-interval '2 days',now()-interval '1 minute',100,$2) RETURNING id,state`, [`ENDING-${suffix}`, admin]);
   const endingSeason = endingSeasonResult.rows[0].id;
 
