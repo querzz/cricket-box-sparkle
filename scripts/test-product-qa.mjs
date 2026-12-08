@@ -259,5 +259,28 @@ assert(dbSchema.includes("CREATE TABLE IF NOT EXISTS subscription_spin_offers") 
 assert(home.includes("<SubscriptionOffers primarySubscribed={snapshot.user.isSubscribed}"), "home screen renders subscription promo offers beside the main channel area");
 
 
+
+const telegramAuthTransport = await read("src/server/auth/telegram.ts");
+assert(telegramAuthTransport.includes('request.headers.get("x-telegram-init-data")'), "Telegram initData is read from a dedicated request header");
+
+const headerOnlyAuthApis = [
+  "src/routes/api.session.ts",
+  "src/routes/api.payment.status.ts",
+  "src/routes/api.owner-gift.ts",
+  "src/routes/api.entertainment.ts",
+  "src/routes/api.subscription-offers.ts",
+];
+for (const file of headerOnlyAuthApis) {
+  const source = await read(file);
+  assert(source.includes("getTelegramInitData(request)") && !source.includes('searchParams.get("initData")') && !source.includes("searchParams.get('initData')"), `${file} authenticates GET requests without placing Telegram initData in the URL`);
+}
+
+const cricketApiTransport = await read("src/services/cricket-api.ts");
+const entertainmentTransport = await read("src/components/kit/EntertainmentEventCard.tsx");
+const subscriptionTransport = await read("src/components/kit/SubscriptionOffers.tsx");
+assert(cricketApiTransport.includes('"/api/session", { headers: { "x-telegram-init-data": initData() }') && cricketApiTransport.includes('"/api/payment/status?payload=') && !cricketApiTransport.includes("/api/session?initData=") && !cricketApiTransport.includes("/api/payment/status?initData="), "main app sends session and payment-status initData in headers, not URLs");
+assert(entertainmentTransport.includes("'x-telegram-init-data':initData()") && !entertainmentTransport.includes("/api/entertainment?initData="), "entertainment API sends initData in a request header");
+assert(subscriptionTransport.includes('"x-telegram-init-data": initData()') && !subscriptionTransport.includes("/api/subscription-offers?initData="), "subscription offers API sends initData in a request header");
+
 console.log("✅ Product UX/Admin/Bot static QA passed");
 console.log(`Checked user routes: ${userRoutes.length}, admin views: ${adminRoutes.length}, admin APIs: ${adminApis.length}`);
