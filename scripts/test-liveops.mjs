@@ -58,19 +58,24 @@ try {
   // reward before the old season closed must retain one pending choice.
   await db.query(
     `INSERT INTO season_daily_checkins(season_id,user_id,day_index)
-     SELECT $1::uuid,$2::uuid,generate_series FROM generate_series(1,7)`,
+     SELECT $1::uuid,$2::uuid,generate_series FROM generate_series(1,7)
+     UNION ALL
+     SELECT $1::uuid,$2::uuid,generate_series FROM generate_series(10,16)`,
     [season,user],
   );
   const rolloverCountFirst = await prepareSeasonStreakRollovers(db,user,dueSeason);
   const rolloverCountSecond = await prepareSeasonStreakRollovers(db,user,dueSeason);
-  assert(rolloverCountFirst===1 && rolloverCountSecond===1, "unclaimed day-seven reward carries forward once and remains pending");
+  assert(rolloverCountFirst===2 && rolloverCountSecond===2, "multiple unclaimed seven-day streak cycles carry forward once each");
   const pendingRollover = await db.query(
     `SELECT id::text,source_season_id::text,cycle_no,status
        FROM season_streak_rollovers
-      WHERE user_id=$1::uuid AND source_season_id=$2::uuid`,
+      WHERE user_id=$1::uuid AND source_season_id=$2::uuid
+      ORDER BY cycle_no`,
     [user,season],
   );
-  assert(pendingRollover.rows[0]?.status==="PENDING" && Number(pendingRollover.rows[0]?.cycle_no)===1, "carried streak choice keeps its source season and cycle");
+  assert(pendingRollover.rows[0]?.status==="PENDING" && Number(pendingRollover.rows[0]?.cycle_no)===1
+    && pendingRollover.rows[1]?.status==="PENDING" && Number(pendingRollover.rows[1]?.cycle_no)===2,
+    "carried streak choices keep their source season and original cycle numbers");
   const carriedReward = await db.query(
     `INSERT INTO season_streak_rewards(season_id,user_id,cycle_no,day_index,reward_type,amount,metadata)
      VALUES($1::uuid,$2::uuid,1,7,'FREE_SPIN',1,'{"source":"DAILY_STREAK_DAY_7","rolledOver":true}'::jsonb)
@@ -87,7 +92,8 @@ try {
     `SELECT COUNT(*)::int AS count FROM season_streak_rollovers WHERE user_id=$1::uuid AND status='PENDING'`,
     [user],
   );
-  assert(pendingAfterClaim.rows[0].count===0, "claimed day-seven rollover is no longer offered again");
+  assert(pendingAfterClaim.rows[0].count===1, "claiming one carried choice leaves the next unclaimed cycle available");
+
 
   const endingSeasonResult = await db.query(`INSERT INTO seasons(code,name,state,starts_at,ends_at,paid_spin_price,created_by) VALUES($1,'Ending Season','ENDING',now()-interval '2 days',now()-interval '1 minute',100,$2) RETURNING id,state`, [`ENDING-${suffix}`, admin]);
   const endingSeason = endingSeasonResult.rows[0].id;
