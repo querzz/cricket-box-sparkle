@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 
 type Body = { initData?: unknown; telegramId?: unknown; role?: unknown; username?: unknown; action?: unknown };
@@ -9,7 +10,7 @@ function jsonError(code:string,status:number){return Response.json({ok:false,cod
 
 export const Route = createFileRoute("/api/admin/access")({server:{handlers:{
   GET:async({request})=>{try{
-    const url=new URL(request.url);await authenticateAdmin(url.searchParams.get("initData")??"");
+    const url=new URL(request.url);await authenticateAdmin(getTelegramInitData(request));
     const result=await query<AdminRow>(`SELECT a.id::text,a.telegram_id::text,a.username,a.role,a.is_active,a.created_at::text,a.updated_at::text,
       u.id::text AS user_id,u.first_name,u.last_name,u.username AS user_username
       FROM admins a LEFT JOIN users u ON u.telegram_id=a.telegram_id AND u.is_test=FALSE
