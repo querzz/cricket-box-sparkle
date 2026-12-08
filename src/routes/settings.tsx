@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -31,7 +32,7 @@ function SettingsScreen() {
 
   useEffect(() => {
     let mounted = true;
-    fetch(`/api/admin/seasons?initData=${encodeURIComponent(initData())}`)
+    adminApiFetch("/api/admin/seasons")
       .then((response) => response.json() as Promise<AdminSeasonsResponse>)
       .then((data) => {
         if (!mounted) return;
