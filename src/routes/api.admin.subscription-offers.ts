@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 
 const MAX_ACTIVE_OFFERS = 3;
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/admin/subscription-offers")({
   server: { handlers: {
     GET: async ({ request }) => {
       try {
-        await authenticateAdmin(new URL(request.url).searchParams.get("initData") ?? "");
+        await authenticateAdmin(getTelegramInitData(request));
         return Response.json({ ok: true, offers: await listOffers() }, { headers: { "cache-control": "no-store" } });
       } catch {
         return Response.json({ ok: false, code: "AUTH_FAILED" }, { status: 401 });
