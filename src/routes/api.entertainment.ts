@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import type { PoolClient } from 'pg';
-import { validateTelegramInitData } from '@/server/auth/telegram';
+import { getTelegramInitData, validateTelegramInitData } from '@/server/auth/telegram';
 import { requireBotToken } from '@/server/config';
 import { query, withTransaction } from '@/server/db';
 import { appendStarsLedger, STARS_MAX_BALANCE } from '@/server/stars-ledger';
@@ -28,7 +28,7 @@ async function applyReward(client:PoolClient,userId:string,seasonId:string|null,
 export const Route=createFileRoute('/api/entertainment')({server:{handlers:{
 GET:async({request})=>{
  try{
-  const url=new URL(request.url);const v=await validateTelegramInitData((url.searchParams.get('initData')??'').trim(),requireBotToken());const tg=v.user;if(!tg?.id)throw new Error('TELEGRAM_USER_MISSING');
+  const initData=getTelegramInitData(request);const v=await validateTelegramInitData(initData,requireBotToken());const tg=v.user;if(!tg?.id)throw new Error('TELEGRAM_USER_MISSING');
   const user=await query<{id:string;username:string|null;first_name:string;last_name:string|null}>('SELECT id::text,username,first_name,last_name FROM users WHERE telegram_id=$1',[tg.id]);if(!user.rows[0])throw new Error('USER_NOT_FOUND');
   const setting=await query<{value:unknown}>(`SELECT value FROM app_settings WHERE key='mechanics' LIMIT 1`);const settings=setting.rows[0]?.value as {enabled?:Record<string,boolean>}|undefined;
   const event=await query<{id:string;type:string;status:string;pass_remaining:number;payload:Record<string,unknown>;created_at:string;season_id:string|null}>(`SELECT id::text,type,status,pass_remaining,payload,created_at::text,season_id::text FROM entertainment_events WHERE user_id=$1::uuid AND status='OFFERED' ORDER BY created_at DESC LIMIT 1`,[user.rows[0].id]);
