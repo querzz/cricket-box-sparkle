@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Gift, Plus, Send, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -10,10 +11,10 @@ export const Route = createFileRoute("/admin/owner-gifts")({ head:()=>({meta:[{t
 type GiftRow={id:string;username:string;telegramId:string;gift:string;status:"Подготовлен"|"Выдан"|"Ожидает";message:string;createdAt:string;issuedAt:string|null;rewardType?:string;amount?:number;rewardApplied?:boolean};
 type Api={ok:boolean;gifts?:GiftRow[];code?:string};
 function initData(){if(typeof window==="undefined")return "";return (window as Window&{Telegram?:{WebApp?:{initData?:string}}}).Telegram?.WebApp?.initData?.trim()??"";}
-async function request<T>(url:string,method:"GET"|"POST"|"PATCH",body?:Record<string,unknown>){const response=await fetch(url,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify({...body,initData:initData()})}:{})});const data=await response.json() as T&{ok?:boolean;code?:string};if(!response.ok||data.ok!==true)throw new Error(data.code??"REQUEST_FAILED");return data;}
+async function request<T>(url:string,method:"GET"|"POST"|"PATCH",body?:Record<string,unknown>){const response=await adminApiFetch(url,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify({...body,initData:initData()})}:{})});const data=await response.json() as T&{ok?:boolean;code?:string};if(!response.ok||data.ok!==true)throw new Error(data.code??"REQUEST_FAILED");return data;}
 function OwnerGifts(){
  const [rows,setRows]=useState<GiftRow[]>([]);const [username,setUsername]=useState("");const [telegramId,setTelegramId]=useState("");const [gift,setGift]=useState("Особый подарок владельца");const [message,setMessage]=useState("");const [rewardType,setRewardType]=useState("NOTE");const [amount,setAmount]=useState("5");const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");
- async function load(){setLoading(true);setError("");try{const data=await request<Api>(`/api/admin/owner-gifts?initData=${encodeURIComponent(initData())}`,"GET");setRows(data.gifts??[]);}catch(e){setError(e instanceof Error?e.message:t("ownerGifts.loadFailed"));}finally{setLoading(false);}}
+ async function load(){setLoading(true);setError("");try{const data=await request<Api>("/api/admin/owner-gifts","GET");setRows(data.gifts??[]);}catch(e){setError(e instanceof Error?e.message:t("ownerGifts.loadFailed"));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[]);
  async function addGift(){if(!telegramId.trim()||!gift.trim())return;setSaving(true);setError("");try{const data=await request<Api>("/api/admin/owner-gifts","POST",{telegramId,username,gift,message,rewardType,amount:Number(amount)});if(data.gifts)setRows(data.gifts);setTelegramId("");setUsername("");setMessage("");}catch(e){setError(e instanceof Error?e.message:t("ownerGifts.prepareFailed"));}finally{setSaving(false);}}
  async function setStatus(id:string,status:"Подготовлен"|"Ожидает"|"Выдан"){setSaving(true);setError("");try{const data=await request<Api>("/api/admin/owner-gifts","PATCH",{id,status});setRows(data.gifts??[]);}catch(e){setError(e instanceof Error?e.message:t("ownerGifts.statusFailed"));}finally{setSaving(false);}}
