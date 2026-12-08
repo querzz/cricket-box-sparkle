@@ -123,6 +123,9 @@ assert(devPaidSpin.includes("isProductionApp()) return Response.json({ ok:false,
 assert(freeSpinCampaigns.includes("current + amount > 1000") && !freeSpinCampaigns.includes("LEAST(1000,bonus_free_spins+$2)"), "free-spin campaign is not consumed if the full reward cannot fit under cap");
 assert(streakClaimApi.includes("grantedAmount") && streakClaimApi.includes("REWARD_CAP_REACHED"), "day-seven reward records the actual amount and can remain unclaimed at cap");
 assert(streakClaimApi.includes("let grantedAmount: number = cfg.amount;"), "day-seven capped reward amount remains a numeric value across all reward choices");
+assert(streakClaimApi.includes("getCappedRewardAmount(cfg.amount,Number(lockedState.stars_balance??0),500)") && streakClaimApi.includes("const credited=grantedAmount;"), "day-seven Stars reward stores the capped credited amount so duplicate claims return the same actual reward");
+assert(streakClaimApi.includes("SELECT is_subscribed,is_participant,bonus_free_spins,stars_balance,daily_gift_chance_boost_pct"), "day-seven Stars cap is calculated from the locked user_state row");
+
 assert(liveops.includes("PAYOUT_WINDOW_HOURS") && liveops.includes("l.type="), "payout archival waits for the configured window and outstanding Stars withdrawals");
 assert(draw.includes('t("draw.subscriptionPrompt")'), "draw uses the translated subscription prompt");
 assert(draw.includes("!snapshot.user.isSubscribed"), "draw checks subscription before showing free-spin availability");
