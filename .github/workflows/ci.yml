@@ -68,11 +68,11 @@ jobs:
       - name: Apply database schema
         run: node scripts/init-db.mjs
 
-      - name: PostgreSQL integration regression
-        run: npm run test:db
-
       - name: LiveOps lifecycle regression
         run: npm run test:liveops
+
+      - name: PostgreSQL integration regression
+        run: npm run test:db
 
       - name: Spin idempotency regression
         run: npm run test:spin-idempotency
