@@ -91,6 +91,8 @@ const dailyGiftService = await read("src/server/daily-gift.ts");
 const ownerGiftCard = await read("src/components/kit/OwnerGiftCard.tsx");
 const participantHistoryApi = await read("src/routes/api.admin.participants.ts");
 const participantHistoryPage = await read("src/routes/admin.participants.tsx");
+const liveops = await read("src/server/liveops.ts");
+const freeSpinCampaigns = await read("src/server/free-spin-campaigns.ts");
 const economics = await read("src/routes/admin.economics.tsx");
 const payouts = await read("src/routes/admin.payouts.tsx");
 const i18n = await read("src/lib/i18n.ts");
@@ -118,6 +120,9 @@ assert(security.includes("function constantTimeEqual") && liveopsTick.includes("
 assert(serverEntry.includes("X-Content-Type-Options") && serverEntry.includes("Referrer-Policy") && serverEntry.includes("Permissions-Policy") && serverEntry.includes("Cache-Control",) && serverEntry.includes("Strict-Transport-Security"), "HTTP responses receive safe security and no-store API headers");
 assert(devUserState.includes("isProductionApp()) return Response.json({ ok:false, code:\"NOT_FOUND\"") && devUserState.includes("admin.role !== \"OWNER\""), "state-changing dev API is disabled in production and OWNER-only elsewhere");
 assert(devPaidSpin.includes("isProductionApp()) return Response.json({ ok:false, code:\"NOT_FOUND\"") && devPaidSpin.includes("admin.role !== \"OWNER\""), "dev spin diagnostic API is disabled in production and OWNER-only elsewhere");
+assert(freeSpinCampaigns.includes("current + amount > 1000") && !freeSpinCampaigns.includes("LEAST(1000,bonus_free_spins+$2)"), "free-spin campaign is not consumed if the full reward cannot fit under cap");
+assert(streakClaimApi.includes("grantedAmount") && streakClaimApi.includes("REWARD_CAP_REACHED"), "day-seven reward records the actual amount and can remain unclaimed at cap");
+assert(liveops.includes("PAYOUT_WINDOW_HOURS") && liveops.includes("l.type="), "payout archival waits for the configured window and outstanding Stars withdrawals");
 assert(draw.includes('t("draw.subscriptionPrompt")'), "draw uses the translated subscription prompt");
 assert(draw.includes("!snapshot.user.isSubscribed"), "draw checks subscription before showing free-spin availability");
 assert(draw.includes("snapshot.user.isSubscribed && freeSpins <= 0"), "used-free-spin warning is only shown to subscribed users");
