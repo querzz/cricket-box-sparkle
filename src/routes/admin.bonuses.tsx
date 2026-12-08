@@ -40,7 +40,7 @@ function BonusCampaigns(){
   const [error,setError]=useState("");
 
   async function loadSeasons(){
-    const response=await adminApiFetch("/api/admin/seasons?all=1&initData="+encodeURIComponent(initData()));
+    const response=await adminApiFetch("/api/admin/seasons?all=1");
     const data=await response.json() as SeasonsApi;
     if(!response.ok||!data.ok)throw new Error(data.code??"REQUEST_FAILED");
     const list=data.seasons??[];
@@ -51,7 +51,7 @@ function BonusCampaigns(){
 
   async function loadCampaigns(id:string){
     if(!id){setCampaigns([]);return;}
-    const response=await fetch("/api/admin/free-spin-campaigns?initData="+encodeURIComponent(initData())+"&seasonId="+encodeURIComponent(id));
+    const response=await adminApiFetch("/api/admin/free-spin-campaigns?seasonId="+encodeURIComponent(id));
     const data=await response.json() as Api;
     if(!response.ok||!data.ok)throw new Error(data.code??"REQUEST_FAILED");
     setCampaigns(data.campaigns??[]);
