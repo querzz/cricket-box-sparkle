@@ -8,7 +8,6 @@ import { ExportListButton } from "@/components/kit/ExportListButton";
 export const Route=createFileRoute('/admin/daily-streak')({head:()=>({meta:[{title:'Daily Streak — CRICKET BOX'}]}),component:DailyStreakAdmin});
 type Player={id:string;telegramId:string;username:string;name:string;totalDays:number;currentDay:number;visitedDays:number;currentStreak:number;checkedInToday:boolean;eligibleForReward:boolean;days:number[];day7Choice:{type:string;amount:number;cycleNo:number}|null};
 type Api={ok:boolean;code?:string;season?:{name:string;code:string;state:string;startsAt:string|null;endsAt:string|null;closedAt:string|null;totalDays:number;currentDay:number;live:boolean};metrics?:{participants:number;checkedToday:number;notCheckedToday:number;noMisses:number;eligible:number;starsSchedule:number[]};players?:Player[]};
-function initData(){return typeof window==='undefined'?'':(window as Window & {Telegram?:{WebApp?:{initData?:string}}}).Telegram?.WebApp?.initData?.trim()??'';}
 function dt(v:string|null){return v?new Date(v).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}):'—';}
 function DailyStreakAdmin(){
 const [data,setData]=useState<Api|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[search,setSearch]=useState('');
