@@ -42,7 +42,10 @@ function mapError(code: string) {
 
 async function getPaymentStatus(payload: string): Promise<PaymentStatusResponse | null> {
   try {
-    const response = await fetch(`/api/payment/status?initData=${encodeURIComponent(initData())}&payload=${encodeURIComponent(payload)}`, { cache: "no-store" });
+    const response = await fetch(`/api/payment/status?payload=${encodeURIComponent(payload)}`, {
+      headers: { "x-telegram-init-data": initData() },
+      cache: "no-store",
+    });
     return await response.json() as PaymentStatusResponse;
   } catch {
     return null;
