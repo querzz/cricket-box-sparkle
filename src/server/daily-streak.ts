@@ -78,3 +78,12 @@ export async function getUserDailyStreakForUser(seasonId: string, userId: string
   );
   return summarizeCheckins(result.rows.map((row) => Number(row.day_index)), totalDays, currentDay, rewardStars);
 }
+
+
+/** Return the portion of a reward that fits below a user's balance cap. */
+export function getCappedRewardAmount(requestedAmount: number, currentAmount: number, maximumAmount: number): number {
+  const requested = Number.isFinite(requestedAmount) ? Math.max(0, Math.floor(requestedAmount)) : 0;
+  const current = Number.isFinite(currentAmount) ? Math.max(0, Math.floor(currentAmount)) : 0;
+  const maximum = Number.isFinite(maximumAmount) ? Math.max(0, Math.floor(maximumAmount)) : 0;
+  return Math.min(requested, Math.max(0, maximum - current));
+}
