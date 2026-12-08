@@ -72,18 +72,6 @@ type Stats = {
   };
   seasonId: string | null;
 };
-
-function initData() {
-  if (typeof window === "undefined") return "";
-  return (
-    (
-      window as Window & {
-        Telegram?: { WebApp?: { initData?: string } };
-      }
-    ).Telegram?.WebApp?.initData?.trim() ?? ""
-  );
-}
-
 async function loadStats(period: Period, days = 7) {
   const response = await adminApiFetch(
     `/api/admin/statistics?scope=${period}&days=${days}`,
