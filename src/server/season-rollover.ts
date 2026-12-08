@@ -9,7 +9,7 @@ type DbExecutor = Pick<PoolClient, "query">;
  */
 export async function prepareSeasonStreakRollovers(db: DbExecutor, userId: string, currentSeasonId: string) {
   const eligible = await db.query<{ season_id: string }>(
-    \`SELECT s.id::text AS season_id
+    `SELECT s.id::text AS season_id
        FROM seasons s
       WHERE s.id <> $2::uuid
         AND s.state IN ('CLOSED','PAYOUT','ARCHIVED')
@@ -28,24 +28,24 @@ export async function prepareSeasonStreakRollovers(db: DbExecutor, userId: strin
              AND r.cycle_no=1
              AND r.day_index=7
         )
-      ORDER BY COALESCE(s.closed_at,s.ends_at,s.created_at),s.created_at\`,
+      ORDER BY COALESCE(s.closed_at,s.ends_at,s.created_at),s.created_at`,
     [userId, currentSeasonId],
   );
 
   for (const row of eligible.rows) {
     await db.query(
-      \`INSERT INTO season_streak_rollovers(user_id,source_season_id,cycle_no,status)
+      `INSERT INTO season_streak_rollovers(user_id,source_season_id,cycle_no,status)
        VALUES($1::uuid,$2::uuid,1,'PENDING')
-       ON CONFLICT(user_id,source_season_id,cycle_no) DO NOTHING\`,
+       ON CONFLICT(user_id,source_season_id,cycle_no) DO NOTHING`,
       [userId, row.season_id],
     );
   }
 
   const pending = await db.query<{ count: string }>(
-    \`SELECT COUNT(*)::text AS count
+    `SELECT COUNT(*)::text AS count
        FROM season_streak_rollovers
       WHERE user_id=$1::uuid
-        AND status='PENDING'\`,
+        AND status='PENDING'`,
     [userId],
   );
   return Number(pending.rows[0]?.count ?? 0);
