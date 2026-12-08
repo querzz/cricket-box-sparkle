@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 import { sendTelegramNotification } from "@/server/telegram-notify";
 
@@ -43,7 +44,7 @@ function parseSettings(input: Partial<Settings>): Settings {
 export const Route = createFileRoute("/api/admin/mechanics")({ server:{ handlers:{
   GET: async ({request}) => {
     try {
-      await authenticateAdmin(new URL(request.url).searchParams.get("initData") ?? "");
+      await authenticateAdmin(getTelegramInitData(request));
     } catch {
       return Response.json({ok:false,code:"AUTH_FAILED"},{status:401});
     }
