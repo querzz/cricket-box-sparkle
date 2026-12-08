@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { authenticateAdmin } from '@/server/auth/access';
+import { getTelegramInitData } from '@/server/auth/telegram';
 import { query, withTransaction } from '@/server/db';
 import { appendStarsLedger, STARS_MAX_BALANCE } from '@/server/stars-ledger';
 import { sendTelegramNotification } from '@/server/telegram-notify';
@@ -15,7 +16,7 @@ async function readGifts(){
  return r.rows.map(row=>{const reward=(row.rewards[0]??{}) as Record<string,unknown>;const type=String(reward.type??'NOTE') as RewardType;const amount=Number(reward.amount??0);const issued=['CLAIMED'].includes(row.status);return{id:row.id,username:row.username?'@'+row.username.replace(/^@/,''):'—',telegramId:row.telegram_id,userId:row.user_id,gift:row.title,status:row.status==='CLAIMED'?'Выдан':row.status==='CANCELLED'?'Отменён':'Подготовлен',message:row.message??'',createdAt:row.created_at,issuedAt:row.claimed_at,rewardType:type,amount,rewardApplied:issued};});
 }
 export const Route=createFileRoute('/api/admin/owner-gifts')({server:{handlers:{
-GET:async({request})=>{try{await authenticateAdmin(new URL(request.url).searchParams.get('initData')??'');return Response.json({ok:true,gifts:await readGifts()});}catch(error){console.error('Owner gifts GET failed',error);return Response.json({ok:false,code:'OWNER_GIFTS_FAILED'},{status:500});}},
+GET:async({request})=>{try{await authenticateAdmin(getTelegramInitData(request));return Response.json({ok:true,gifts:await readGifts()});}catch(error){console.error('Owner gifts GET failed',error);return Response.json({ok:false,code:'OWNER_GIFTS_FAILED'},{status:500});}},
 POST:async({request})=>{try{
  const body=await request.json() as {initData?:unknown;username?:unknown;telegramId?:unknown;gift?:unknown;message?:unknown;rewardType?:unknown;amount?:unknown};
  const admin=await authenticateAdmin(typeof body.initData==='string'?body.initData:'');
