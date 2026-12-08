@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { validateTelegramInitData } from "@/server/auth/telegram";
+import { getTelegramInitData, validateTelegramInitData } from "@/server/auth/telegram";
 import { requireBotToken } from "@/server/config";
 import { query } from "@/server/db";
 
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/admin/spins")({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url);
-          const initData = (url.searchParams.get("initData") ?? "").trim();
+          const initData = getTelegramInitData(request);
           const search = (url.searchParams.get("search") ?? "").trim();
           const type = url.searchParams.get("type") ?? "";
           const seasonId = (url.searchParams.get("seasonId") ?? "").trim();
