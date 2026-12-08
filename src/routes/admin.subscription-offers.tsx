@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Gift, Megaphone, Power, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -45,7 +46,7 @@ function SubscriptionOffersAdmin() {
   const activeCount = useMemo(() => offers.filter((offer) => offer.enabled && !offer.is_expired).length, [offers]);
 
   async function load() {
-    const response = await fetch("/api/admin/subscription-offers?initData=" + encodeURIComponent(initData()));
+    const response = await adminApiFetch("/api/admin/subscription-offers");
     const data = await response.json() as Api;
     if (!response.ok || !data.ok) throw new Error(data.code ?? "REQUEST_FAILED");
     setOffers(data.offers ?? []);
