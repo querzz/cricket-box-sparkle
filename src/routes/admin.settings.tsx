@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, Gift, Power, Settings2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -21,7 +22,7 @@ function initData() {
 }
 
 async function request<T>(url: string, options?: RequestInit) {
-  const response = await fetch(url, options);
+  const response = await adminApiFetch(url, options);
   const data = await response.json() as T & { ok?: boolean; code?: string };
   if (!response.ok || data.ok !== true) throw new Error(data.code ?? "REQUEST_FAILED");
   return data;
@@ -43,9 +44,9 @@ function AdminSettings() {
     setError("");
     try {
       const [veteran, mechanics, dailyGift] = await Promise.all([
-        request<VeteranApi>(`/api/admin/veteran?initData=${encodeURIComponent(initData())}`),
-        request<MechanicsApi>(`/api/admin/mechanics?initData=${encodeURIComponent(initData())}`),
-        request<DailyGiftApi>(`/api/admin/daily-gift?initData=${encodeURIComponent(initData())}`),
+        request<VeteranApi>("/api/admin/veteran"),
+        request<MechanicsApi>("/api/admin/mechanics"),
+        request<DailyGiftApi>("/api/admin/daily-gift"),
       ]);
       setVeteranEnabled(veteran.enabled === true);
       setVeteranRole(veteran.role === "OWNER" ? "OWNER" : "ADMIN");
