@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowLeft, CheckCircle2, Flame, Gift, RefreshCw, Users } from 'lucide-react';
 import { useEffect,useMemo,useState } from 'react';
@@ -12,7 +13,7 @@ function dt(v:string|null){return v?new Date(v).toLocaleString('ru-RU',{dateStyl
 function DailyStreakAdmin(){
 const [data,setData]=useState<Api|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[search,setSearch]=useState('');
 const [filter,setFilter]=useState<"ALL"|"MISSED"|"STREAK"|"ELIGIBLE">("ALL");
-async function load(){setLoading(true);setError('');try{const r=await fetch('/api/admin/daily-streak?initData='+encodeURIComponent(initData())+'&_='+Date.now(),{cache:'no-store'});const d=await r.json() as Api;if(!r.ok||!d.ok)throw new Error(d.code??'DAILY_STREAK_FAILED');setData(d);}catch{setError('Не удалось загрузить Daily Streak.');}finally{setLoading(false);}}
+async function load(){setLoading(true);setError('');try{const r=await adminApiFetch('/api/admin/daily-streak?_='+Date.now(),{cache:'no-store'});const d=await r.json() as Api;if(!r.ok||!d.ok)throw new Error(d.code??'DAILY_STREAK_FAILED');setData(d);}catch{setError('Не удалось загрузить Daily Streak.');}finally{setLoading(false);}}
 useEffect(()=>{void load();const id=window.setInterval(()=>void load(),15000);return()=>window.clearInterval(id);},[]);
 const players=useMemo(()=>{const q=search.trim().toLowerCase();return(data?.players??[]).filter(p=>{
   if(filter==="MISSED"&&p.checkedInToday) return false;
