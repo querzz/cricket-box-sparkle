@@ -29,15 +29,18 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
     try{
       const body=await request.json() as {initData?:string;choice?:string};
       const choice=body.choice as keyof typeof CHOICES;
-      if(!(choice in CHOICES)) return Response.json({ok:false,code:'INVALID_STREAK_CHOICE'},{status:400});
+      if(typeof body.choice!=="string"||!Object.hasOwn(CHOICES,body.choice)) return Response.json({ok:false,code:'INVALID_STREAK_CHOICE'},{status:400});
       const validated=await validateTelegramInitData((body.initData??'').trim(),requireBotToken());
       const tg=validated.user;
       if(!tg?.id) return Response.json({ok:false,code:'TELEGRAM_USER_MISSING'},{status:400});
       const result=await withTransaction(async client=>{
-        const user=await client.query<{id:string;is_subscribed:boolean;is_participant:boolean}>("SELECT u.id::text,COALESCE(us.is_subscribed,FALSE) AS is_subscribed,COALESCE(us.is_participant,FALSE) AS is_participant FROM users u LEFT JOIN user_state us ON us.user_id=u.id WHERE u.telegram_id=$1 FOR UPDATE",[tg.id]);
+        const user=await client.query<{id:string}>("SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE",[tg.id]);
         if(!user.rows[0]) throw new Error('USER_NOT_FOUND');
-        if(!user.rows[0].is_subscribed) throw new Error('NOT_SUBSCRIBED');
-        if(!user.rows[0].is_participant) throw new Error('NOT_PARTICIPANT');
+        await client.query("INSERT INTO user_state(user_id) VALUES($1::uuid) ON CONFLICT(user_id) DO NOTHING",[user.rows[0].id]);
+        const userState=await client.query<{is_subscribed:boolean;is_participant:boolean}>("SELECT is_subscribed,is_participant FROM user_state WHERE user_id=$1::uuid FOR UPDATE",[user.rows[0].id]);
+        if(!userState.rows[0]) throw new Error('USER_STATE_NOT_FOUND');
+        if(!userState.rows[0].is_subscribed) throw new Error('NOT_SUBSCRIBED');
+        if(!userState.rows[0].is_participant) throw new Error('NOT_PARTICIPANT');
         const season=await client.query<{id:string;state:string;starts_at:string|null;ends_at:string|null;is_paused:boolean}>("SELECT id::text,state,starts_at::text,ends_at::text,is_paused FROM seasons WHERE state IN ('ACTIVE','ENDING') ORDER BY CASE WHEN state='ACTIVE' THEN 0 ELSE 1 END,created_at DESC LIMIT 1 FOR UPDATE");
         if(!season.rows[0]) throw new Error('SEASON_NOT_ACTIVE');
         const s=season.rows[0];
@@ -69,6 +72,7 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
       return Response.json({ok:true,...result});
     }catch(error){
       const code=error instanceof Error?error.message:'STREAK_CLAIM_FAILED';
+      console.error("[daily-streak-claim] failed:",code);
       const status=['INVALID_STREAK_CHOICE','TELEGRAM_USER_MISSING'].includes(code)?400:['STREAK_NOT_READY','SEASON_PAUSED','SEASON_NOT_ACTIVE'].includes(code)?409:['NOT_SUBSCRIBED','NOT_PARTICIPANT'].includes(code)?403:400;
       return Response.json({ok:false,code},{status});
     }
