@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Crown, History, Medal, ShieldCheck, Sparkles, Users, Power, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -15,7 +16,7 @@ function tierLabel(tier:Tier){return tier==="ELITE"?"Элита":tier==="VETERAN
 
 function VeteranBuffs(){
  const [players,setPlayers]=useState<Player[]>([]);const [rules,setRules]=useState<Rule[]>([]);const [enabled,setEnabled]=useState(true);const [adminRole,setAdminRole]=useState<"OWNER"|"ADMIN">("ADMIN");const [tierFilter,setTierFilter]=useState<Tier|"ALL">("ALL");const [search,setSearch]=useState("");const [manualTelegramId,setManualTelegramId]=useState("");const [manualTier,setManualTier]=useState<Tier>("ELITE");const [loading,setLoading]=useState(true);const [working,setWorking]=useState(false);const [error,setError]=useState("");const [message,setMessage]=useState("");
- async function load(){setLoading(true);setError("");try{const r=await fetch(`/api/admin/veteran?initData=${encodeURIComponent(initData())}`);const d=await r.json() as Api;if(!r.ok||!d.ok)throw new Error(d.code??"REQUEST_FAILED");setPlayers(d.players??[]);setRules(d.rules??[]);setEnabled(d.enabled!==false);setAdminRole(d.role==="OWNER"?"OWNER":"ADMIN");}catch(e){setError(rankError(e instanceof Error?e.message:"REQUEST_FAILED"));}finally{setLoading(false);}}
+ async function load(){setLoading(true);setError("");try{const r=await adminApiFetch("/api/admin/veteran");const d=await r.json() as Api;if(!r.ok||!d.ok)throw new Error(d.code??"REQUEST_FAILED");setPlayers(d.players??[]);setRules(d.rules??[]);setEnabled(d.enabled!==false);setAdminRole(d.role==="OWNER"?"OWNER":"ADMIN");}catch(e){setError(rankError(e instanceof Error?e.message:"REQUEST_FAILED"));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[]);
  async function assignManualRank(){
   setWorking(true);setError("");setMessage("");
