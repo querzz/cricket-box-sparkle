@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { withTransaction } from "@/server/db";
 import { listPrizes, upsertPrize } from "@/server/season-service";
 
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/api/admin/prizes")({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url);
-          await authenticateAdmin(url.searchParams.get("initData") ?? "");
+          await authenticateAdmin(getTelegramInitData(request));
           const seasonId = url.searchParams.get("seasonId");
           if (!seasonId) return Response.json({ ok: false, code: "INVALID_SEASON" }, { status: 400 });
           const includeInactive = url.searchParams.get("includeInactive") === "true";
