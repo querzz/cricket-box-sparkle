@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query } from "@/server/db";
 
 type NumRow = Record<string, string | number | null>;
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/api/admin/season-report")({
     GET: async ({ request }) => {
       try {
         const url = new URL(request.url);
-        await authenticateAdmin(url.searchParams.get("initData") ?? "");
+        await authenticateAdmin(getTelegramInitData(request));
         const seasonId = (url.searchParams.get("seasonId") ?? "").trim();
 
         const seasons = await query<{
