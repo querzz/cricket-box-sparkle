@@ -56,7 +56,7 @@ function ChannelActivity(){
     setLoading(true);
     setError("");
     try{
-      const suffix=id?"&seasonId="+encodeURIComponent(id):"";
+      const suffix=id?"?seasonId="+encodeURIComponent(id):"";
       const response=await adminApiFetch("/api/admin/channel-activity"+suffix);
       const data=await response.json() as ApiResponse;
       if(!response.ok||!data.ok)throw new Error(data.code??"REQUEST_FAILED");
