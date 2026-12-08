@@ -3,7 +3,7 @@ import { validateTelegramInitData } from '@/server/auth/telegram';
 import { requireBotToken } from '@/server/config';
 import { withTransaction } from '@/server/db';
 import { appendStarsLedger } from '@/server/stars-ledger';
-import { getCurrentSeasonDay } from '@/server/daily-streak';
+import { getCurrentSeasonDay, getCappedRewardAmount } from '@/server/daily-streak';
 import { prepareSeasonStreakRollovers } from '@/server/season-rollover';
 
 const CHOICES = {
@@ -38,7 +38,7 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
         const user=await client.query<{id:string}>("SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE",[tg.id]);
         if(!user.rows[0]) throw new Error('USER_NOT_FOUND');
         await client.query("INSERT INTO user_state(user_id) VALUES($1::uuid) ON CONFLICT(user_id) DO NOTHING",[user.rows[0].id]);
-        const userState=await client.query<{is_subscribed:boolean;is_participant:boolean;bonus_free_spins:number;daily_gift_chance_boost_pct:number;daily_gift_boost_season_id:string|null;next_spin_boosts:number}>("SELECT is_subscribed,is_participant,bonus_free_spins,daily_gift_chance_boost_pct,daily_gift_boost_season_id::text,next_spin_boosts FROM user_state WHERE user_id=$1::uuid FOR UPDATE",[user.rows[0].id]);
+        const userState=await client.query<{is_subscribed:boolean;is_participant:boolean;bonus_free_spins:number;stars_balance:number;daily_gift_chance_boost_pct:number;daily_gift_boost_season_id:string|null;next_spin_boosts:number}>("SELECT is_subscribed,is_participant,bonus_free_spins,stars_balance,daily_gift_chance_boost_pct,daily_gift_boost_season_id::text,next_spin_boosts FROM user_state WHERE user_id=$1::uuid FOR UPDATE",[user.rows[0].id]);
         if(!userState.rows[0]) throw new Error('USER_STATE_NOT_FOUND');
         if(!userState.rows[0].is_subscribed) throw new Error('NOT_SUBSCRIBED');
         if(!userState.rows[0].is_participant) throw new Error('NOT_PARTICIPANT');
@@ -72,13 +72,14 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
         }
         const cfg=CHOICES[choice];
         const lockedState=userState.rows[0];
-        let grantedAmount=cfg.amount;
-        if(choice==='FREE_SPIN') grantedAmount=Math.min(cfg.amount,Math.max(0,1000-Number(lockedState.bonus_free_spins??0)));
+        let grantedAmount: number = cfg.amount;
+        if(choice==='STARS') grantedAmount=getCappedRewardAmount(cfg.amount,Number(lockedState.stars_balance??0),500);
+        if(choice==='FREE_SPIN') grantedAmount=getCappedRewardAmount(cfg.amount,Number(lockedState.bonus_free_spins??0),1000);
         if(choice==='DAILY_GIFT_BOOST'){
           const currentBoost=lockedState.daily_gift_boost_season_id===s.id?Number(lockedState.daily_gift_chance_boost_pct??0):0;
-          grantedAmount=Math.min(cfg.amount,Math.max(0,100-currentBoost));
+          grantedAmount=getCappedRewardAmount(cfg.amount,currentBoost,100);
         }
-        if(choice==='NEXT_SPIN_BOOST') grantedAmount=Math.min(cfg.amount,Math.max(0,10-Number(lockedState.next_spin_boosts??0)));
+        if(choice==='NEXT_SPIN_BOOST') grantedAmount=getCappedRewardAmount(cfg.amount,Number(lockedState.next_spin_boosts??0),10);
         if(grantedAmount<=0) throw new Error('REWARD_CAP_REACHED');
         const reward=await client.query<{id:string}>("INSERT INTO season_streak_rewards(season_id,user_id,cycle_no,day_index,reward_type,amount,metadata) VALUES($1::uuid,$2::uuid,$3,7,$4,$5,$6::jsonb) RETURNING id::text",[rewardSeasonId,user.rows[0].id,cycleNo,choice,grantedAmount,JSON.stringify({title:cfg.title,source:'DAILY_STREAK_DAY_7',claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId),requestedAmount:cfg.amount})]);
         if(rolloverId){
@@ -86,9 +87,7 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
           if(!marked.rows[0]) throw new Error('STREAK_ROLLOVER_ALREADY_CLAIMED');
         }
         if(choice==='STARS'){
-          const state=await client.query<{stars_balance:number}>("SELECT stars_balance FROM user_state WHERE user_id=$1::uuid FOR UPDATE",[user.rows[0].id]);
-          const room=Math.max(0,500-Number(state.rows[0]?.stars_balance??0));
-          const credited=Math.min(cfg.amount,room);
+          const credited=grantedAmount;
           await appendStarsLedger(client,{userId:user.rows[0].id,type:'REWARD',amount:cfg.amount,balanceDelta:credited,seasonId:rewardSeasonId,referenceId:reward.rows[0].id,idempotencyKey:'streak-stars:'+reward.rows[0].id,metadata:{source:'DAILY_STREAK_DAY_7',creditedAmount:credited,overflowAmount:cfg.amount-credited,cycleNo,claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId)}});
           if(cfg.amount>credited) await appendStarsLedger(client,{userId:user.rows[0].id,type:'CAPPED_OVERFLOW_BURNED',amount:-(cfg.amount-credited),balanceDelta:0,seasonId:rewardSeasonId,referenceId:reward.rows[0].id,idempotencyKey:'streak-stars-overflow:'+reward.rows[0].id,metadata:{source:'DAILY_STREAK_DAY_7',creditedAmount:credited,overflowAmount:cfg.amount-credited,cycleNo,claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId)}});
           await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:rewardSeasonId,claimedInSeasonId:s.id,cycleNo,choice,amount:credited,rolledOver:Boolean(rolloverId)})]);

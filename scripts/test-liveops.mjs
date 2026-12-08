@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { prepareSeasonStreakRollovers } from "../src/server/season-rollover.ts";
+import { getCappedRewardAmount } from "../src/server/daily-streak.ts";
 
 const { Client } = pg;
 const envPath = path.resolve(process.cwd(), ".env");
@@ -20,6 +21,12 @@ const suffix = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 let transactionStarted = false;
 
 const assert = (ok, message) => { if (!ok) throw new Error(`ASSERTION FAILED: ${message}`); };
+assert(getCappedRewardAmount(5, 498, 500) === 2, "Stars day-seven reward is capped to the two Stars that fit");
+assert(getCappedRewardAmount(5, 500, 500) === 0, "full Stars balance leaves no day-seven Stars reward to claim");
+assert(getCappedRewardAmount(1, 999, 1000) === 1, "last available bonus-spin slot can be filled");
+assert(getCappedRewardAmount(20, 95, 100) === 5, "Daily Gift boost is capped to the remaining percentage");
+assert(getCappedRewardAmount(1, 10, 10) === 0, "full next-spin boost balance blocks another boost");
+
 
 try {
   await db.connect();

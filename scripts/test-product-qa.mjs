@@ -122,6 +122,10 @@ assert(devUserState.includes("isProductionApp()) return Response.json({ ok:false
 assert(devPaidSpin.includes("isProductionApp()) return Response.json({ ok:false, code:\"NOT_FOUND\"") && devPaidSpin.includes("admin.role !== \"OWNER\""), "dev spin diagnostic API is disabled in production and OWNER-only elsewhere");
 assert(freeSpinCampaigns.includes("current + amount > 1000") && !freeSpinCampaigns.includes("LEAST(1000,bonus_free_spins+$2)"), "free-spin campaign is not consumed if the full reward cannot fit under cap");
 assert(streakClaimApi.includes("grantedAmount") && streakClaimApi.includes("REWARD_CAP_REACHED"), "day-seven reward records the actual amount and can remain unclaimed at cap");
+assert(streakClaimApi.includes("let grantedAmount: number = cfg.amount;"), "day-seven capped reward amount remains a numeric value across all reward choices");
+assert(streakClaimApi.includes("getCappedRewardAmount(cfg.amount,Number(lockedState.stars_balance??0),500)") && streakClaimApi.includes("const credited=grantedAmount;"), "day-seven Stars reward stores the capped credited amount so duplicate claims return the same actual reward");
+assert(streakClaimApi.includes("SELECT is_subscribed,is_participant,bonus_free_spins,stars_balance,daily_gift_chance_boost_pct"), "day-seven Stars cap is calculated from the locked user_state row");
+
 assert(liveops.includes("PAYOUT_WINDOW_HOURS") && liveops.includes("l.type="), "payout archival waits for the configured window and outstanding Stars withdrawals");
 assert(draw.includes('t("draw.subscriptionPrompt")'), "draw uses the translated subscription prompt");
 assert(draw.includes("!snapshot.user.isSubscribed"), "draw checks subscription before showing free-spin availability");
@@ -230,7 +234,7 @@ assert(streakCard.includes("Серия") && streakCard.includes("дней под
 assert(streakUi.includes("Daily Streak") && streakUi.includes("Без пропусков") && streakUi.includes("Готовы к дню 7"), "admin daily streak dashboard exposes key metrics");
 assert(streakApi.includes("season_daily_checkins") && streakApi.includes("eligibleForReward"), "admin daily streak API reads real season check-ins");
 assert(streakService.includes("eligibleForReward") && streakService.includes("rewardStars = 10"), "7-day streak eligibility and 10 Stars reward schedule are tracked");
-assert(streakClaimApi.includes("SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE") && streakClaimApi.includes("SELECT is_subscribed,is_participant FROM user_state WHERE user_id=$1::uuid FOR UPDATE") && !streakClaimApi.includes("LEFT JOIN user_state"), "day-7 claim locks users and user_state separately; PostgreSQL does not allow FOR UPDATE on the nullable side of a LEFT JOIN");
+assert(streakClaimApi.includes("SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE") && streakClaimApi.includes("SELECT is_subscribed,is_participant,bonus_free_spins,stars_balance,daily_gift_chance_boost_pct") && !streakClaimApi.includes("LEFT JOIN user_state"), "day-7 claim locks users and user_state separately; PostgreSQL does not allow FOR UPDATE on the nullable side of a LEFT JOIN");
 assert(streakClaimApi.includes("INSERT INTO user_state(user_id) VALUES($1::uuid) ON CONFLICT(user_id) DO NOTHING") && streakClaimApi.includes("Object.hasOwn(CHOICES,body.choice)"), "day-7 claim initializes user state and validates the selected reward safely");
 assert(cricketApi.includes("STREAK_NOT_READY") && cricketApi.includes("SEASON_PAUSED"), "daily streak claim returns clear messages for season and eligibility errors");
 assert(dbSchema.includes("CREATE TABLE IF NOT EXISTS season_streak_rollovers") && seasonRollover.includes("prepareSeasonStreakRollovers") && seasonRollover.includes("ON CONFLICT(user_id,source_season_id,cycle_no) DO NOTHING"), "unclaimed day-seven streak choices are persisted once for later seasons");
