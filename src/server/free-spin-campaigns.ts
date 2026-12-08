@@ -18,16 +18,21 @@ export async function grantActiveFreeSpinCampaigns(
 
   let granted = 0;
   for (const campaign of campaigns.rows) {
+    const state = await db.query<{ bonus_free_spins:number }>(
+      "SELECT bonus_free_spins FROM user_state WHERE user_id=$1::uuid FOR UPDATE",
+      [userId],
+    );
+    const amount = Math.max(0, Number(campaign.spins_per_user) || 0);
+    const current = Math.max(0, Number(state.rows[0]?.bonus_free_spins ?? 0));
+    // Do not consume the campaign claim unless its full reward fits under the account cap.
+    if (!state.rows[0] || amount <= 0 || current + amount > 1000) continue;
     const claim = await db.query<{ amount:number }>(
       "INSERT INTO free_spin_campaign_claims(campaign_id,user_id,amount) VALUES($1::uuid,$2::uuid,$3) ON CONFLICT(campaign_id,user_id) DO NOTHING RETURNING amount",
-      [campaign.id,userId,campaign.spins_per_user],
+      [campaign.id,userId,amount],
     );
     if (!claim.rows[0]) continue;
-
-    const amount = Math.max(0, Number(claim.rows[0].amount) || 0);
-    if (amount <= 0) continue;
     await db.query(
-      "UPDATE user_state SET bonus_free_spins=LEAST(1000,bonus_free_spins+$2),updated_at=now() WHERE user_id=$1::uuid",
+      "UPDATE user_state SET bonus_free_spins=bonus_free_spins+$2,updated_at=now() WHERE user_id=$1::uuid",
       [userId,amount],
     );
     granted += amount;
@@ -68,15 +73,20 @@ export async function grantFreeSpinCampaignToCurrentParticipants(
 
   let grantedUsers = 0;
   for (const user of users.rows) {
+    const state = await db.query<{ bonus_free_spins:number }>(
+      "SELECT bonus_free_spins FROM user_state WHERE user_id=$1::uuid FOR UPDATE",
+      [user.id],
+    );
+    const amount = Math.max(0, Number(row.spins_per_user) || 0);
+    const current = Math.max(0, Number(state.rows[0]?.bonus_free_spins ?? 0));
+    if (!state.rows[0] || amount <= 0 || current + amount > 1000) continue;
     const claim = await db.query<{ amount:number }>(
       "INSERT INTO free_spin_campaign_claims(campaign_id,user_id,amount) VALUES($1::uuid,$2::uuid,$3) ON CONFLICT(campaign_id,user_id) DO NOTHING RETURNING amount",
-      [campaignId, user.id, row.spins_per_user],
+      [campaignId, user.id, amount],
     );
     if (!claim.rows[0]) continue;
-    const amount = Math.max(0, Number(claim.rows[0].amount) || 0);
-    if (!amount) continue;
     await db.query(
-      "UPDATE user_state SET bonus_free_spins=LEAST(1000,bonus_free_spins+$2),updated_at=now() WHERE user_id=$1::uuid",
+      "UPDATE user_state SET bonus_free_spins=bonus_free_spins+$2,updated_at=now() WHERE user_id=$1::uuid",
       [user.id, amount],
     );
     grantedUsers += 1;
