@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Crown, Power, ShieldCheck, Trash2, UserPlus, ArrowRightLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -14,7 +15,7 @@ async function mutate(body:Record<string,unknown>,method:string){const response=
 function AdminAccess(){
  const [rows,setRows]=useState<AdminUser[]>([]);const [loading,setLoading]=useState(true);const [working,setWorking]=useState(false);const [telegramId,setTelegramId]=useState("");const [username,setUsername]=useState("");const [error,setError]=useState("");
  const owner=rows.find(x=>x.role==="OWNER");const activeAdmins=useMemo(()=>rows.filter(x=>x.role==="ADMIN"&&x.is_active),[rows]);
- async function reload(){setLoading(true);setError("");try{const response=await fetch(`/api/admin/access?initData=${encodeURIComponent(getInitData())}`);const data=await response.json() as ApiResponse;if(!response.ok||!data.ok)throw new Error(data.code??"LOAD_FAILED");setRows(data.admins??[]);}catch{setError("Не удалось загрузить доступы.");}finally{setLoading(false);}}
+ async function reload(){setLoading(true);setError("");try{const response=await adminApiFetch("/api/admin/access");const data=await response.json() as ApiResponse;if(!response.ok||!data.ok)throw new Error(data.code??"LOAD_FAILED");setRows(data.admins??[]);}catch{setError("Не удалось загрузить доступы.");}finally{setLoading(false);}}
  useEffect(()=>{void reload();},[]);
  async function addAdmin(){if(!/^\d+$/.test(telegramId.trim())){setError("Введите корректный Telegram ID.");return;}setWorking(true);setError("");try{await mutate({telegramId:telegramId.trim(),username:username.trim()||null},"POST");setTelegramId("");setUsername("");await reload();}catch(e){setError(e instanceof Error&&e.message==="OWNER_ONLY"?"Только владелец может менять доступы.":"Не удалось выдать доступ.");}finally{setWorking(false);}}
  async function transferOwner(user:AdminUser){if(user.role!=="ADMIN"||!user.is_active)return;const label=displayName(user);if(!confirm(`Передать владельца админки пользователю ${label}? Ты больше не будешь OWNER.`))return;setWorking(true);setError("");try{await mutate({action:"TRANSFER_OWNER",telegramId:user.telegram_id},"POST");await reload();}catch(e){const code=e instanceof Error?e.message:"";setError(code==="ADMIN_INACTIVE"?"Нельзя передать владельца отключённому админу.":code==="ADMIN_NOT_FOUND"?"Администратор не найден.":"Не удалось передать владельца.");}finally{setWorking(false);}}
