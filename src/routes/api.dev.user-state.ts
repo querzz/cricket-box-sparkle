@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
 import { withTransaction } from "@/server/db";
 import { appendStarsLedger } from "@/server/stars-ledger";
+import { isProductionApp } from "@/server/config";
 
 const MAX_STARS = 500;
 
@@ -14,11 +15,13 @@ export const Route = createFileRoute("/api/dev/user-state")({
   server: { handlers: {
     POST: async ({ request }) => {
       try {
+        if (isProductionApp()) return Response.json({ ok:false, code:"NOT_FOUND" }, { status:404 });
         const body = await request.json() as Body;
         const initData = typeof body.initData === "string" ? body.initData.trim() : "";
         const action = typeof body.action === "string" ? body.action as Action : null;
         if (!initData || !action || !["SET_STARS", "SET_SUBSCRIBED", "RESET_FREE_SPIN"].includes(action)) return Response.json({ ok:false, code:"INVALID_INPUT" }, { status:400 });
         const admin = await authenticateAdmin(initData);
+        if (admin.role !== "OWNER") return Response.json({ ok:false, code:"OWNER_ONLY" }, { status:403 });
 
         const result = await withTransaction(async (client) => {
           const user = await client.query<{ id:string }>(`SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE`, [admin.telegramId]);

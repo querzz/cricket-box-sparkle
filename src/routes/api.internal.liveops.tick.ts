@@ -3,11 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { withTransaction } from "@/server/db";
 import { activateDueDrops, finalizeSeasonStates, reconcileSeasonStates } from "@/server/liveops";
 import { reconcilePendingPaymentRefunds } from "@/server/payment-recovery";
+import { constantTimeEqual } from "@/server/security";
 
 function isAuthorized(request: Request) {
   const secret = process.env["LIVEOPS_CRON_SECRET"]?.trim();
   if (!secret) return false;
-  return request.headers.get("authorization") === `Bearer ${secret}`;
+  const provided = request.headers.get("authorization") ?? "";
+  return constantTimeEqual(provided, `Bearer ${secret}`);
 }
 
 export const Route = createFileRoute("/api/internal/liveops/tick")({

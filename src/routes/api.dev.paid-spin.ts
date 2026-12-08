@@ -3,6 +3,7 @@ import { query } from "@/server/db";
 import { authenticateAdmin } from "@/server/auth/access";
 import { secureRandomUnit } from "@/server/secure-random";
 import { pickDynamicPrize } from "@/server/dynamic-prize-selection";
+import { isProductionApp } from "@/server/config";
 
 type PrizeRow = {
   id: string;
@@ -21,9 +22,11 @@ export const Route = createFileRoute("/api/dev/paid-spin")({
     handlers: {
       POST: async ({ request }) => {
         try {
+          if (isProductionApp()) return Response.json({ ok:false, code:"NOT_FOUND" }, { status:404 });
           const body = await request.json() as { initData?: unknown };
           const initData = typeof body.initData === "string" ? body.initData.trim() : "";
-          await authenticateAdmin(initData);
+          const admin = await authenticateAdmin(initData);
+          if (admin.role !== "OWNER") return Response.json({ ok:false, code:"OWNER_ONLY" }, { status:403 });
 
           const season = await query<{ id: string; code: string; state: string }>(
             `SELECT id::text,code,state
