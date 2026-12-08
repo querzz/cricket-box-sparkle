@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BarChart3, Crown, FileText, Flame, Gift, LineChart, Pause, Play, Plus, Radio, RefreshCw, RotateCw, Save, Settings2, ShieldCheck, Sparkles, Trophy, Users, WalletCards, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
@@ -43,7 +44,7 @@ function initData() {
 }
 
 async function api<T>(url: string, method: "GET" | "POST" | "PATCH", body?: Record<string, unknown>) {
-  const response = await fetch(url, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify({ ...body, initData: initData() }) } : {}) });
+  const response = await adminApiFetch(url, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify({ ...body, initData: initData() }) } : {}) });
   const data = (await response.json()) as Api<T>;
   if (!response.ok || !data.ok) throw new Error(data.code ?? "REQUEST_FAILED");
   return data;
@@ -106,7 +107,7 @@ function AdminDashboard() {
   async function loadSeasons() {
     setLoading(true); setError("");
     try {
-      const data = await api<DbSeason[]>(`/api/admin/seasons?initData=${encodeURIComponent(initData())}`, "GET");
+      const data = await api<DbSeason[]>("/api/admin/seasons", "GET");
       const mapped = (data.seasons ?? []).map((season) => mapSeason(season, { participants: Number(season.participants ?? 0), spins: Number(season.spins ?? 0), wins: Number(season.wins ?? 0) }));
       setSeasons(mapped);
       setSelectedId((id) => id && mapped.some((s) => s.id === id) ? id : mapped.find((s) => s.state === "ACTIVE")?.id ?? mapped[0]?.id ?? null);
@@ -119,7 +120,7 @@ function AdminDashboard() {
     setStatsLoading(true);
     try {
       const seasonQuery = seasonId ? `&seasonId=${encodeURIComponent(seasonId)}` : "";
-      const data = await fetch(`/api/admin/statistics?scope=current${seasonQuery}&initData=${encodeURIComponent(initData())}`);
+      const data = await adminApiFetch(`/api/admin/statistics?scope=current${seasonQuery}`);
       const parsed = await data.json() as StatsResponse;
       if (data.ok && parsed.ok && parsed.metrics) setStats({
         participants: Number(parsed.metrics.participants ?? 0),
@@ -137,7 +138,7 @@ function AdminDashboard() {
     if (!seasonId) return;
     setPrizesLoading(true);
     try {
-      const data = await api<DbPrize[]>(`/api/admin/prizes?seasonId=${encodeURIComponent(seasonId)}&initData=${encodeURIComponent(initData())}`, "GET");
+      const data = await api<DbPrize[]>(`/api/admin/prizes?seasonId=${encodeURIComponent(seasonId)}`, "GET");
       const dbPrizes = data.prizes ?? [];
       setPrizes(BASE_PRIZES.map((draft) => {
         const match = dbPrizes.find((prize) => (typeof prize.metadata?.catalogKey === "string" ? prize.metadata.catalogKey : "") === draft.id || (prize.kind === draft.kind && Number(prize.amount) === draft.amount && (draft.kind !== "PREMIUM" || (prize.subtitle ?? "") === draft.subtitle)));
