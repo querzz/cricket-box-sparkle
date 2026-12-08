@@ -282,5 +282,64 @@ assert(cricketApiTransport.includes('"/api/session", { headers: { "x-telegram-in
 assert(entertainmentTransport.includes("'x-telegram-init-data':initData()") && !entertainmentTransport.includes("/api/entertainment?initData="), "entertainment API sends initData in a request header");
 assert(subscriptionTransport.includes('"x-telegram-init-data": initData()') && !subscriptionTransport.includes("/api/subscription-offers?initData="), "subscription offers API sends initData in a request header");
 
+
+const adminFetchHelper = await read("src/lib/admin-api-fetch.ts");
+assert(adminFetchHelper.includes('method !== "GET" && method !== "HEAD"') && adminFetchHelper.includes('headers.set("x-telegram-init-data", initData)'), "admin GET helper adds Telegram initData only as a request header and leaves mutations unchanged");
+
+const headerOnlyAdminApis = [
+  "src/routes/api.admin.daily-gift.ts",
+  "src/routes/api.admin.spins.ts",
+  "src/routes/api.admin.audit.ts",
+  "src/routes/api.admin.economic-planner.ts",
+  "src/routes/api.admin.drops.ts",
+  "src/routes/api.admin.seasons.ts",
+  "src/routes/api.admin.veteran.ts",
+  "src/routes/api.admin.economy.ts",
+  "src/routes/api.admin.access.ts",
+  "src/routes/api.admin.mechanics.ts",
+  "src/routes/api.admin.prizes.ts",
+  "src/routes/api.admin.balances.ts",
+  "src/routes/api.admin.payouts.ts",
+  "src/routes/api.admin.free-spin-campaigns.ts",
+  "src/routes/api.admin.statistics.ts",
+  "src/routes/api.admin.participants.ts",
+  "src/routes/api.admin.season-report.ts",
+  "src/routes/api.admin.channel-activity.ts",
+  "src/routes/api.admin.daily-streak.ts",
+  "src/routes/api.admin.owner-gifts.ts",
+  "src/routes/api.admin.subscription-offers.ts",
+];
+for (const file of headerOnlyAdminApis) {
+  const source = await read(file);
+  assert(source.includes("getTelegramInitData(request)") && !source.includes('searchParams.get("initData")') && !source.includes("searchParams.get('initData')"), `${file} authenticates admin GET requests without URL-based initData`);
+}
+
+const adminClientFiles = [
+  "src/routes/admin.spins.tsx",
+  "src/routes/admin.settings.tsx",
+  "src/routes/admin.bonuses.tsx",
+  "src/routes/admin.index.tsx",
+  "src/routes/admin.participants.tsx",
+  "src/routes/admin.audit.tsx",
+  "src/routes/admin.access.tsx",
+  "src/routes/admin.economics.tsx",
+  "src/routes/admin.prizes.tsx",
+  "src/routes/admin.owner-gifts.tsx",
+  "src/routes/admin.balances.tsx",
+  "src/routes/admin.mechanics.tsx",
+  "src/routes/admin.veteran.tsx",
+  "src/routes/admin.payouts.tsx",
+  "src/routes/admin.daily-streak.tsx",
+  "src/routes/admin.statistics.tsx",
+  "src/routes/admin.season-report.tsx",
+  "src/routes/admin.channel-activity.tsx",
+  "src/routes/admin.subscription-offers.tsx",
+  "src/routes/settings.tsx",
+];
+for (const file of adminClientFiles) {
+  const source = await read(file);
+  assert(source.includes("adminApiFetch") && !source.includes("initData="), `${file} sends admin GET initData through the shared header helper, not its URL`);
+}
+
 console.log("✅ Product UX/Admin/Bot static QA passed");
 console.log(`Checked user routes: ${userRoutes.length}, admin views: ${adminRoutes.length}, admin APIs: ${adminApis.length}`);
