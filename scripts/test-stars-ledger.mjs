@@ -48,7 +48,7 @@ try {
     referenceId: "reference-a",
     metadata: { source: "test" },
   });
-  assert(first.inserted === true && first.balance === 145, "first ledger entry inserts and updates opening balance");
+  assert(first.inserted === true && first.balance === 20, "first ledger entry credits the zero opening balance");
 
   const replay = await appendStarsLedger(db, {
     userId,
@@ -58,7 +58,7 @@ try {
     referenceId: "reference-a",
     metadata: { source: "test" },
   });
-  assert(replay.inserted === false && replay.balance === 145, "identical idempotent replay does not change balance");
+  assert(replay.inserted === false && replay.balance === 20, "identical idempotent replay does not change balance");
 
   await expectError(
     () => appendStarsLedger(db, {
@@ -74,7 +74,9 @@ try {
 
   const balance = await db.query(`SELECT stars_balance FROM user_state WHERE user_id=$1::uuid`, [userId]);
   const entries = await db.query(`SELECT COUNT(*)::int AS count FROM stars_ledger WHERE user_id=$1::uuid AND idempotency_key=$2`, [userId, `ledger-test:${suffix}`]);
-  assert(Number(balance.rows[0].stars_balance) === 145, "balance remains unchanged after mismatched replay");
+  const opening = await db.query(`SELECT amount FROM stars_ledger WHERE user_id=$1::uuid AND idempotency_key=$2`, [userId, `opening:${userId}`]);
+  assert(Number(opening.rows[0]?.amount) === 0, "new accounts start with a zero Stars opening balance");
+  assert(Number(balance.rows[0].stars_balance) === 20, "balance remains unchanged after mismatched replay");
   assert(Number(entries.rows[0].count) === 1, "mismatched replay does not create another ledger row");
   await db.query("ROLLBACK");
 
