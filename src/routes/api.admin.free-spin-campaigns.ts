@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 import { grantFreeSpinCampaignToCurrentParticipants } from "@/server/free-spin-campaigns";
 
@@ -7,7 +8,7 @@ export const Route = createFileRoute("/api/admin/free-spin-campaigns")({
   server: { handlers: {
     GET: async ({ request }) => {
       try {
-        await authenticateAdmin(new URL(request.url).searchParams.get("initData") ?? "");
+        await authenticateAdmin(getTelegramInitData(request));
         const seasonId = new URL(request.url).searchParams.get("seasonId") ?? "";
         const result = seasonId
           ? await query("SELECT id::text,season_id::text,name,starts_at::text,ends_at::text,spins_per_user,enabled,created_at::text FROM free_spin_campaigns WHERE season_id=$1::uuid ORDER BY starts_at ASC", [seasonId])
