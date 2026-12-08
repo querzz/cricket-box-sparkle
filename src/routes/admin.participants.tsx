@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, CalendarClock, CheckCircle2, ChevronRight, Clock3, Gift, Search, Sparkles, Ticket, Users, WalletCards, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,15 +13,15 @@ type UserReward={id:string;source:string;title:string;subtitle?:string;amountTex
 type UserRewardsApi={ok:boolean;rewards?:UserReward[];bonusFreeSpins?:number;code?:string};
 type Season={id:string;code:string;name:string;state:string};type Api={ok:boolean;participants?:Participant[];total?:number;code?:string;seasonId?:string};type SeasonsApi={ok:boolean;seasons?:Season[];code?:string};
 function initData(){if(typeof window==="undefined")return "";return (window as Window & {Telegram?:{WebApp?:{initData?:string}}}).Telegram?.WebApp?.initData?.trim()??"";}
-async function loadParticipants(search:string,selectedSeasonId:string,signal?:AbortSignal){const allQuery=selectedSeasonId?"":"&all=1";const response=await fetch(`/api/admin/participants?initData=${encodeURIComponent(initData())}&search=${encodeURIComponent(search)}&seasonId=${encodeURIComponent(selectedSeasonId)}${allQuery}&limit=500`,signal?{signal}:undefined);const data=(await response.json()) as Api;if(!response.ok||!data.ok)throw new Error(data.code??"REQUEST_FAILED");return {participants:data.participants??[],total:Number(data.total??data.participants?.length??0)};}
+async function loadParticipants(search:string,selectedSeasonId:string,signal?:AbortSignal){const allQuery=selectedSeasonId?"":"&all=1";const response=await adminApiFetch(`/api/admin/participants?search=${encodeURIComponent(search)}&seasonId=${encodeURIComponent(selectedSeasonId)}${allQuery}&limit=500`,signal?{signal}:undefined);const data=(await response.json()) as Api;if(!response.ok||!data.ok)throw new Error(data.code??"REQUEST_FAILED");return {participants:data.participants??[],total:Number(data.total??data.participants?.length??0)};}
 function AdminParticipants(){
- async function loadSeasons(){const response=await fetch("/api/admin/seasons?all=1&initData="+encodeURIComponent(initData()));const data=await response.json() as SeasonsApi;if(!response.ok||!data.ok)throw new Error(data.code??"SEASONS_FAILED");const list=data.seasons??[];setSeasons(list);setSeasonId(current=>current&&list.some(s=>s.id===current)?current:list[0]?.id??"");}
+ async function loadSeasons(){const response=await adminApiFetch("/api/admin/seasons?all=1");const data=await response.json() as SeasonsApi;if(!response.ok||!data.ok)throw new Error(data.code??"SEASONS_FAILED");const list=data.seasons??[];setSeasons(list);setSeasonId(current=>current&&list.some(s=>s.id===current)?current:list[0]?.id??"");}
 const [query,setQuery]=useState("");const [search,setSearch]=useState("");const [seasonId,setSeasonId]=useState("");const [seasons,setSeasons]=useState<Season[]>([]);const [status,setStatus]=useState<"Все"|Participant["status"]>("Все");const [participants,setParticipants]=useState<Participant[]>([]);const [totalCount,setTotalCount]=useState(0);const [selected,setSelected]=useState<Participant|null>(null);const [userRewards,setUserRewards]=useState<UserReward[]>([]);const [userBonusFreeSpins,setUserBonusFreeSpins]=useState<number|null>(null);const [rewardsLoading,setRewardsLoading]=useState(false);const [rewardsError,setRewardsError]=useState("");const rewardRequestId=useRef(0);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const requestId=useRef(0);const abortRef=useRef<AbortController|null>(null);
  async function openParticipant(participant:Participant){
    setSelected(participant);setUserRewards([]);setUserBonusFreeSpins(null);setRewardsError("");setRewardsLoading(true);
    const current=++rewardRequestId.current;
    try{
-     const response=await fetch("/api/admin/participants?initData="+encodeURIComponent(initData())+"&userId="+encodeURIComponent(participant.id));
+     const response=await adminApiFetch("/api/admin/participants?userId="+encodeURIComponent(participant.id));
      const data=await response.json() as UserRewardsApi;
      if(!response.ok||!data.ok)throw new Error(data.code??"REWARDS_FAILED");
      if(current===rewardRequestId.current){setUserRewards(data.rewards??[]);setUserBonusFreeSpins(Number(data.bonusFreeSpins??0));}

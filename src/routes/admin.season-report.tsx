@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, BarChart3, CalendarDays, CheckCircle2, ChevronDown, Crown, Gift, Medal, RefreshCw, RotateCw, Star, TrendingUp, Trophy, Users, WalletCards, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -33,8 +34,7 @@ type Report = {
   code?:string;
 };
 
-function initData(){return typeof window==="undefined"?"":(window as Window & {Telegram?:{WebApp?:{initData?:string}}}).Telegram?.WebApp?.initData?.trim()??"";}
-async function load(id?:string){const q=id?"&seasonId="+encodeURIComponent(id):"";const r=await fetch("/api/admin/season-report?initData="+encodeURIComponent(initData())+q);const d=await r.json() as Report;if(!r.ok||!d.ok)throw new Error(d.code??"SEASON_REPORT_FAILED");return d;}
+async function load(id?:string){const q=id?"?seasonId="+encodeURIComponent(id):"";const r=await adminApiFetch("/api/admin/season-report"+q);const d=await r.json() as Report;if(!r.ok||!d.ok)throw new Error(d.code??"SEASON_REPORT_FAILED");return d;}
 function num(v:number|string|null|undefined){return Number(v??0).toLocaleString("ru-RU");}
 function pct(v:number){return (v*100).toLocaleString("ru-RU",{maximumFractionDigits:1})+"%";}
 function dt(v:string|null){return v?new Date(v).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"—";}
@@ -52,7 +52,7 @@ function SeasonReport(){
 
   async function loadSeasons(){
     try{
-      const r=await fetch("/api/admin/seasons?all=1&initData="+encodeURIComponent(initData()));
+      const r=await adminApiFetch("/api/admin/seasons?all=1");
       const d=await r.json() as {ok:boolean;seasons?:Array<{id:string;name:string;code:string;state:string}>};
       if(r.ok&&d.ok)setSeasonList((d.seasons??[]).filter(s=>["CLOSED","PAYOUT","ARCHIVED","ENDING"].includes(s.state)));
     }catch{/* Season list is auxiliary; the report can still render with no choices. */}

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 import { appendStarsLedger, STARS_MAX_BALANCE } from "@/server/stars-ledger";
 
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/api/admin/balances")({
   server: { handlers: {
     GET: async ({ request }) => {
       try {
-        const admin = await authenticateAdmin(new URL(request.url).searchParams.get("initData") ?? "");
+        const admin = await authenticateAdmin(getTelegramInitData(request));
         const url = new URL(request.url);
         const search = (url.searchParams.get("search") ?? "").trim();
         const filter = url.searchParams.get("filter") ?? "all";

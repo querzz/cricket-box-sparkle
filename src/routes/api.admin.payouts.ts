@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { PoolClient } from "pg";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { withTransaction, query } from "@/server/db";
 import { appendStarsLedger, STARS_MAX_BALANCE } from "@/server/stars-ledger";
 
@@ -89,7 +90,7 @@ export const Route = createFileRoute("/api/admin/payouts")({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url);
-          await authenticateAdmin(url.searchParams.get("initData") ?? "");
+          await authenticateAdmin(getTelegramInitData(request));
           const search = (url.searchParams.get("search") ?? "").trim();
           const status = (url.searchParams.get("status") ?? "") as Status | "";
           const seasonId = (url.searchParams.get("seasonId") ?? "").trim();

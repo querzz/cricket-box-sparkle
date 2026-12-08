@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query } from "@/server/db";
 
 export const Route = createFileRoute("/api/admin/statistics")({
@@ -7,7 +8,7 @@ export const Route = createFileRoute("/api/admin/statistics")({
     GET: async ({ request }) => {
       try {
         const url = new URL(request.url);
-        await authenticateAdmin(url.searchParams.get("initData") ?? "");
+        await authenticateAdmin(getTelegramInitData(request));
         const scope = url.searchParams.get("scope") === "all" ? "all" : "current";
         const requestedSeasonId = (url.searchParams.get("seasonId") ?? "").trim();
         const rawDays = Number(url.searchParams.get("days") ?? 7);

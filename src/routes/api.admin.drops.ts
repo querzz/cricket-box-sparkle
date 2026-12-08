@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 import { activateDropById } from "@/server/liveops";
 
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/api/admin/drops")({
   server: { handlers: {
     GET: async ({ request }) => {
       try {
-        await authenticateAdmin(new URL(request.url).searchParams.get("initData") ?? "");
+        await authenticateAdmin(getTelegramInitData(request));
         const seasonId = new URL(request.url).searchParams.get("seasonId") ?? "";
         if (!seasonId) return Response.json({ ok: false, code: "INVALID_SEASON" }, { status: 400 });
         const rows = await query(`SELECT id::text,season_id::text,name,trigger_type,trigger_value,payload,status,created_by::text,activated_at,executed_at,created_at,updated_at FROM season_drop_events WHERE season_id=$1::uuid ORDER BY created_at DESC`, [seasonId]);

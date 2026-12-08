@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowLeft, Gift, HandCoins, Power, Shuffle, Sparkles, Ticket, Star, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -13,12 +14,12 @@ const MECHANICS=[
  {id:'owner-special',title:'Особый подарок владельца',description:'Персональный подарок конкретному пользователю с реальным начислением при открытии.',icon:Zap},
 ] as const;
 function initData(){return typeof window==='undefined'?'':(window as Window & {Telegram?:{WebApp?:{initData?:string}}}).Telegram?.WebApp?.initData?.trim()??'';}
-async function request<T>(url:string,method:'GET'|'POST'|'PATCH',body?:Record<string,unknown>){const response=await fetch(url,{method,headers:{'content-type':'application/json'},...(body?{body:JSON.stringify({...body,initData:initData()})}:{})});const data=await response.json() as T&{ok?:boolean;code?:string};if(!response.ok||data.ok!==true)throw new Error(data.code??'REQUEST_FAILED');return data;}
+async function request<T>(url:string,method:'GET'|'POST'|'PATCH',body?:Record<string,unknown>){const response=await adminApiFetch(url,{method,headers:{'content-type':'application/json'},...(body?{body:JSON.stringify({...body,initData:initData()})}:{})});const data=await response.json() as T&{ok?:boolean;code?:string};if(!response.ok||data.ok!==true)throw new Error(data.code??'REQUEST_FAILED');return data;}
 function Mechanics(){
  const [settings,setSettings]=useState<Settings>({enabled:{'gift-or-pass':true,'good-or-bad':false,'owner-special':true},passCount:2,failureText:'Не повезло… но это было красиво 😈',confirm:true});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[creating,setCreating]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [telegramId,setTelegramId]=useState(''),[type,setType]=useState<'GIFT_OR_PASS'|'GOOD_OR_BAD'|'OWNER_SPECIAL'>('GIFT_OR_PASS'),[title,setTitle]=useState(''),[giftMessage,setGiftMessage]=useState(''),[rewardType,setRewardType]=useState<'STARS'|'FREE_SPIN'|'XP'|'NOTE'>('STARS'),[amount,setAmount]=useState(5),[passCount,setPassCount]=useState(2);
- async function load(){setLoading(true);setError('');try{const data=await request<Api>('/api/admin/mechanics?initData='+encodeURIComponent(initData()),'GET');if(data.settings)setSettings(data.settings);}catch(e){setError(e instanceof Error?e.message:'Не удалось загрузить настройки.');}finally{setLoading(false);}}
+ async function load(){setLoading(true);setError('');try{const data=await request<Api>('/api/admin/mechanics','GET');if(data.settings)setSettings(data.settings);}catch(e){setError(e instanceof Error?e.message:'Не удалось загрузить настройки.');}finally{setLoading(false);}}
  useEffect(()=>{void load();},[]);
  function toggle(id:string){setSettings(cur=>({...cur,enabled:{...cur.enabled,[id]:!cur.enabled[id]}}));}
  async function save(){setSaving(true);setError('');setMessage('');try{await request<Api>('/api/admin/mechanics','PATCH',{settings});setMessage('Настройки механик сохранены.');}catch(e){setError(e instanceof Error?e.message:'Не удалось сохранить настройки.');}finally{setSaving(false);}}

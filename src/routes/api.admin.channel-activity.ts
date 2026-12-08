@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 
 const CHANNEL_ID = process.env["TELEGRAM_CHANNEL_ID"];
@@ -103,7 +104,7 @@ export const Route=createFileRoute("/api/admin/channel-activity")({server:{handl
   GET:async({request})=>{
     try{
       const url=new URL(request.url);
-      await authenticateAdmin(url.searchParams.get("initData")??"");
+      await authenticateAdmin(getTelegramInitData(request));
       const requested=(url.searchParams.get("seasonId")??"").trim();
 
       const settings=await query<{value:unknown}>(`SELECT value FROM app_settings WHERE key='channel_activity' LIMIT 1`);

@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Gift, MessageCircle, Radio, RefreshCw, Search, Send, ShieldCheck, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -55,8 +56,8 @@ function ChannelActivity(){
     setLoading(true);
     setError("");
     try{
-      const suffix=id?"&seasonId="+encodeURIComponent(id):"";
-      const response=await fetch("/api/admin/channel-activity?initData="+encodeURIComponent(initData())+suffix);
+      const suffix=id?"?seasonId="+encodeURIComponent(id):"";
+      const response=await adminApiFetch("/api/admin/channel-activity"+suffix);
       const data=await response.json() as ApiResponse;
       if(!response.ok||!data.ok)throw new Error(data.code??"REQUEST_FAILED");
       setRows(data.users??[]);

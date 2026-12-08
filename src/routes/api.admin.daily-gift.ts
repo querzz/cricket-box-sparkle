@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateAdmin } from "@/server/auth/access";
+import { getTelegramInitData } from "@/server/auth/telegram";
 import { query, withTransaction } from "@/server/db";
 import { DEFAULT_DAILY_GIFT_CONFIG, parseDailyGiftConfig } from "@/server/daily-gift";
 
@@ -7,7 +8,7 @@ export const Route = createFileRoute("/api/admin/daily-gift")({
   server: { handlers: {
     GET: async ({ request }) => {
       try {
-        await authenticateAdmin(new URL(request.url).searchParams.get("initData") ?? "");
+        await authenticateAdmin(getTelegramInitData(request));
         const result = await query<{ value: unknown }>("SELECT value FROM app_settings WHERE key='daily_gift' LIMIT 1");
         return Response.json({ ok: true, config: parseDailyGiftConfig(result.rows[0]?.value ?? DEFAULT_DAILY_GIFT_CONFIG) });
       } catch {

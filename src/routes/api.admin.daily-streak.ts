@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { authenticateAdmin } from '@/server/auth/access';
+import { getTelegramInitData } from '@/server/auth/telegram';
 import { query } from '@/server/db';
 
 type SeasonRow={id:string;code:string;name:string;state:string;starts_at:string|null;ends_at:string|null;closed_at:string|null};
@@ -9,7 +10,7 @@ function currentStreak(days:number[],day:number){const set=new Set(days);let s=0
 export const Route=createFileRoute('/api/admin/daily-streak')({server:{handlers:{
 GET:async({request})=>{
 try{
-const url=new URL(request.url);await authenticateAdmin(url.searchParams.get('initData')??'');
+const url=new URL(request.url);await authenticateAdmin(getTelegramInitData(request));
 const requested=url.searchParams.get('seasonId');
 const seasonResult=await query<SeasonRow>(requested?'SELECT id::text,code,name,state,starts_at::text,ends_at::text,closed_at::text FROM seasons WHERE id=$1::uuid':"SELECT id::text,code,name,state,starts_at::text,ends_at::text,closed_at::text FROM seasons WHERE state IN ('ACTIVE','ENDING','CLOSED','PAYOUT','ARCHIVED') ORDER BY CASE WHEN state='ACTIVE' THEN 0 WHEN state='ENDING' THEN 1 WHEN state='PAYOUT' THEN 2 WHEN state='CLOSED' THEN 3 ELSE 4 END,created_at DESC LIMIT 1",requested?[requested]:[]);
 const season=seasonResult.rows[0];if(!season)return Response.json({ok:false,code:'SEASON_NOT_FOUND'},{status:404});
