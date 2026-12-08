@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Gift, Power, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -39,7 +40,7 @@ function BonusCampaigns(){
   const [error,setError]=useState("");
 
   async function loadSeasons(){
-    const response=await fetch("/api/admin/seasons?all=1&initData="+encodeURIComponent(initData()));
+    const response=await adminApiFetch("/api/admin/seasons?all=1&initData="+encodeURIComponent(initData()));
     const data=await response.json() as SeasonsApi;
     if(!response.ok||!data.ok)throw new Error(data.code??"REQUEST_FAILED");
     const list=data.seasons??[];
