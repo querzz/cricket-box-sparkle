@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { validateTelegramInitData } from "@/server/auth/telegram";
+import { getTelegramInitData, validateTelegramInitData } from "@/server/auth/telegram";
 import { requireBotToken } from "@/server/config";
 import { query, withTransaction } from "@/server/db";
 import { checkTelegramChatMembership, getTelegramChannelMembership } from "@/server/telegram-channel";
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/subscription-offers")({
   server: { handlers: {
     GET: async ({ request }) => {
       try {
-        const initData = new URL(request.url).searchParams.get("initData") ?? "";
+        const initData = getTelegramInitData(request);
         if (!initData) return Response.json({ ok: false, code: "INIT_DATA_MISSING" }, { status: 400 });
         const validated = await validateTelegramInitData(initData, requireBotToken());
         const telegramId = validated.user?.id;
