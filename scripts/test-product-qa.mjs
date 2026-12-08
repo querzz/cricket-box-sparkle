@@ -278,7 +278,7 @@ for (const file of headerOnlyAuthApis) {
 const cricketApiTransport = await read("src/services/cricket-api.ts");
 const entertainmentTransport = await read("src/components/kit/EntertainmentEventCard.tsx");
 const subscriptionTransport = await read("src/components/kit/SubscriptionOffers.tsx");
-assert(cricketApiTransport.includes('"/api/session", { headers: { "x-telegram-init-data": initData() }') && cricketApiTransport.includes('"/api/payment/status?payload=') && !cricketApiTransport.includes("/api/session?initData=") && !cricketApiTransport.includes("/api/payment/status?initData="), "main app sends session and payment-status initData in headers, not URLs");
+assert(cricketApiTransport.includes('"/api/session", { headers: { "x-telegram-init-data": initData() }') && cricketApiTransport.includes("/api/payment/status?payload=") && !cricketApiTransport.includes("/api/session?initData=") && !cricketApiTransport.includes("/api/payment/status?initData="), "main app sends session and payment-status initData in headers, not URLs");
 assert(entertainmentTransport.includes("'x-telegram-init-data':initData()") && !entertainmentTransport.includes("/api/entertainment?initData="), "entertainment API sends initData in a request header");
 assert(subscriptionTransport.includes('"x-telegram-init-data": initData()') && !subscriptionTransport.includes("/api/subscription-offers?initData="), "subscription offers API sends initData in a request header");
 
