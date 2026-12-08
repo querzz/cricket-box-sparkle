@@ -34,7 +34,6 @@ type Report = {
   code?:string;
 };
 
-function initData(){return typeof window==="undefined"?"":(window as Window & {Telegram?:{WebApp?:{initData?:string}}}).Telegram?.WebApp?.initData?.trim()??"";}
 async function load(id?:string){const q=id?"?seasonId="+encodeURIComponent(id):"";const r=await adminApiFetch("/api/admin/season-report"+q);const d=await r.json() as Report;if(!r.ok||!d.ok)throw new Error(d.code??"SEASON_REPORT_FAILED");return d;}
 function num(v:number|string|null|undefined){return Number(v??0).toLocaleString("ru-RU");}
 function pct(v:number){return (v*100).toLocaleString("ru-RU",{maximumFractionDigits:1})+"%";}
