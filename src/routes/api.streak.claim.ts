@@ -4,6 +4,7 @@ import { requireBotToken } from '@/server/config';
 import { withTransaction } from '@/server/db';
 import { appendStarsLedger } from '@/server/stars-ledger';
 import { getCurrentSeasonDay } from '@/server/daily-streak';
+import { prepareSeasonStreakRollovers } from '@/server/season-rollover';
 
 const CHOICES = {
   STARS: { title: '+5 Stars', amount: 5 },
@@ -45,29 +46,50 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
         if(!season.rows[0]) throw new Error('SEASON_NOT_ACTIVE');
         const s=season.rows[0];
         if(s.is_paused) throw new Error('SEASON_PAUSED');
-        const currentDay=getCurrentSeasonDay(s.starts_at,s.ends_at);
-        if(currentDay<7) throw new Error('STREAK_NOT_READY');
-        const checkins=await client.query<{day_index:number}>("SELECT day_index FROM season_daily_checkins WHERE season_id=$1::uuid AND user_id=$2::uuid ORDER BY day_index ASC",[s.id,user.rows[0].id]);
-        const info=streakInfo(checkins.rows.map(r=>Number(r.day_index)),currentDay);
-        if(info.currentStreak<7) throw new Error('STREAK_NOT_READY');
-        const existing=await client.query<{reward_type:string;amount:number}>("SELECT reward_type,amount FROM season_streak_rewards WHERE season_id=$1::uuid AND user_id=$2::uuid AND cycle_no=$3 AND day_index=7 FOR UPDATE",[s.id,user.rows[0].id,info.cycleNo]);
-        if(existing.rows[0]) return {choice:existing.rows[0].reward_type,amount:Number(existing.rows[0].amount),duplicate:true};
+        await prepareSeasonStreakRollovers(client,user.rows[0].id,s.id);
+        const pendingRollover=await client.query<{id:string;source_season_id:string;cycle_no:number}>(
+          "SELECT id::text,source_season_id::text,cycle_no FROM season_streak_rollovers WHERE user_id=$1::uuid AND status='PENDING' ORDER BY created_at ASC,id ASC LIMIT 1 FOR UPDATE",
+          [user.rows[0].id],
+        );
+        let rewardSeasonId=s.id;
+        let cycleNo=1;
+        const rolloverId=pendingRollover.rows[0]?.id??null;
+        if(pendingRollover.rows[0]){
+          rewardSeasonId=pendingRollover.rows[0].source_season_id;
+          cycleNo=Number(pendingRollover.rows[0].cycle_no);
+        }else{
+          const currentDay=getCurrentSeasonDay(s.starts_at,s.ends_at);
+          if(currentDay<7) throw new Error('STREAK_NOT_READY');
+          const checkins=await client.query<{day_index:number}>("SELECT day_index FROM season_daily_checkins WHERE season_id=$1::uuid AND user_id=$2::uuid ORDER BY day_index ASC",[s.id,user.rows[0].id]);
+          const info=streakInfo(checkins.rows.map(r=>Number(r.day_index)),currentDay);
+          if(info.currentStreak<7) throw new Error('STREAK_NOT_READY');
+          cycleNo=info.cycleNo;
+        }
+        const existing=await client.query<{id:string;reward_type:string;amount:number}>("SELECT id::text,reward_type,amount FROM season_streak_rewards WHERE season_id=$1::uuid AND user_id=$2::uuid AND cycle_no=$3 AND day_index=7 FOR UPDATE",[rewardSeasonId,user.rows[0].id,cycleNo]);
+        if(existing.rows[0]){
+          if(rolloverId) await client.query("UPDATE season_streak_rollovers SET status='CLAIMED',claimed_in_season_id=$2::uuid,reward_id=$3::uuid,claimed_at=now() WHERE id=$1::uuid AND status='PENDING'",[rolloverId,s.id,existing.rows[0].id]);
+          return {choice:existing.rows[0].reward_type,amount:Number(existing.rows[0].amount),duplicate:true,rolledOver:Boolean(rolloverId)};
+        }
         const cfg=CHOICES[choice];
-        const reward=await client.query<{id:string}>("INSERT INTO season_streak_rewards(season_id,user_id,cycle_no,day_index,reward_type,amount,metadata) VALUES($1::uuid,$2::uuid,$3,7,$4,$5,$6::jsonb) RETURNING id::text",[s.id,user.rows[0].id,info.cycleNo,choice,cfg.amount,JSON.stringify({title:cfg.title,source:'DAILY_STREAK_DAY_7'})]);
+        const reward=await client.query<{id:string}>("INSERT INTO season_streak_rewards(season_id,user_id,cycle_no,day_index,reward_type,amount,metadata) VALUES($1::uuid,$2::uuid,$3,7,$4,$5,$6::jsonb) RETURNING id::text",[rewardSeasonId,user.rows[0].id,cycleNo,choice,cfg.amount,JSON.stringify({title:cfg.title,source:'DAILY_STREAK_DAY_7',claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId)})]);
+        if(rolloverId){
+          const marked=await client.query("UPDATE season_streak_rollovers SET status='CLAIMED',claimed_in_season_id=$2::uuid,reward_id=$3::uuid,claimed_at=now() WHERE id=$1::uuid AND status='PENDING' RETURNING id",[rolloverId,s.id,reward.rows[0].id]);
+          if(!marked.rows[0]) throw new Error('STREAK_ROLLOVER_ALREADY_CLAIMED');
+        }
         if(choice==='STARS'){
           const state=await client.query<{stars_balance:number}>("SELECT stars_balance FROM user_state WHERE user_id=$1::uuid FOR UPDATE",[user.rows[0].id]);
           const room=Math.max(0,500-Number(state.rows[0]?.stars_balance??0));
           const credited=Math.min(cfg.amount,room);
-          await appendStarsLedger(client,{userId:user.rows[0].id,type:'REWARD',amount:cfg.amount,balanceDelta:credited,seasonId:s.id,referenceId:reward.rows[0].id,idempotencyKey:'streak-stars:'+reward.rows[0].id,metadata:{source:'DAILY_STREAK_DAY_7',creditedAmount:credited,overflowAmount:cfg.amount-credited,cycleNo:info.cycleNo}});
-          if(cfg.amount>credited) await appendStarsLedger(client,{userId:user.rows[0].id,type:'CAPPED_OVERFLOW_BURNED',amount:-(cfg.amount-credited),balanceDelta:0,seasonId:s.id,referenceId:reward.rows[0].id,idempotencyKey:'streak-stars-overflow:'+reward.rows[0].id,metadata:{source:'DAILY_STREAK_DAY_7',creditedAmount:credited,overflowAmount:cfg.amount-credited,cycleNo:info.cycleNo}});
-          await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:s.id,cycleNo:info.cycleNo,choice,amount:credited})]);
+          await appendStarsLedger(client,{userId:user.rows[0].id,type:'REWARD',amount:cfg.amount,balanceDelta:credited,seasonId:rewardSeasonId,referenceId:reward.rows[0].id,idempotencyKey:'streak-stars:'+reward.rows[0].id,metadata:{source:'DAILY_STREAK_DAY_7',creditedAmount:credited,overflowAmount:cfg.amount-credited,cycleNo,claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId)}});
+          if(cfg.amount>credited) await appendStarsLedger(client,{userId:user.rows[0].id,type:'CAPPED_OVERFLOW_BURNED',amount:-(cfg.amount-credited),balanceDelta:0,seasonId:rewardSeasonId,referenceId:reward.rows[0].id,idempotencyKey:'streak-stars-overflow:'+reward.rows[0].id,metadata:{source:'DAILY_STREAK_DAY_7',creditedAmount:credited,overflowAmount:cfg.amount-credited,cycleNo,claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId)}});
+          await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:rewardSeasonId,claimedInSeasonId:s.id,cycleNo,choice,amount:credited,rolledOver:Boolean(rolloverId)})]);
           return {choice,amount:credited,requestedAmount:cfg.amount,duplicate:false};
         }
         if(choice==='FREE_SPIN') await client.query("UPDATE user_state SET bonus_free_spins=LEAST(1000,bonus_free_spins+$2),updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,cfg.amount]);
         if(choice==='DAILY_GIFT_BOOST') await client.query("UPDATE user_state SET daily_gift_chance_boost_pct=LEAST(100,CASE WHEN daily_gift_boost_season_id=$3::uuid THEN daily_gift_chance_boost_pct+$2 ELSE $2 END),daily_gift_boost_season_id=$3::uuid,updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,cfg.amount,s.id]);
         if(choice==='NEXT_SPIN_BOOST') await client.query("UPDATE user_state SET next_spin_boosts=LEAST(10,next_spin_boosts+$2),updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,cfg.amount]);
-        await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:s.id,cycleNo:info.cycleNo,choice,amount:cfg.amount})]);
-        return {choice,amount:cfg.amount,requestedAmount:cfg.amount,duplicate:false};
+        await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:rewardSeasonId,claimedInSeasonId:s.id,cycleNo,choice,amount:cfg.amount,rolledOver:Boolean(rolloverId)})]);
+        return {choice,amount:cfg.amount,requestedAmount:cfg.amount,duplicate:false,rolledOver:Boolean(rolloverId)};
       });
       return Response.json({ok:true,...result});
     }catch(error){
