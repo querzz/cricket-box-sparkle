@@ -38,7 +38,7 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
         const user=await client.query<{id:string}>("SELECT id::text FROM users WHERE telegram_id=$1 FOR UPDATE",[tg.id]);
         if(!user.rows[0]) throw new Error('USER_NOT_FOUND');
         await client.query("INSERT INTO user_state(user_id) VALUES($1::uuid) ON CONFLICT(user_id) DO NOTHING",[user.rows[0].id]);
-        const userState=await client.query<{is_subscribed:boolean;is_participant:boolean}>("SELECT is_subscribed,is_participant FROM user_state WHERE user_id=$1::uuid FOR UPDATE",[user.rows[0].id]);
+        const userState=await client.query<{is_subscribed:boolean;is_participant:boolean;bonus_free_spins:number;daily_gift_chance_boost_pct:number;daily_gift_boost_season_id:string|null;next_spin_boosts:number}>("SELECT is_subscribed,is_participant,bonus_free_spins,daily_gift_chance_boost_pct,daily_gift_boost_season_id::text,next_spin_boosts FROM user_state WHERE user_id=$1::uuid FOR UPDATE",[user.rows[0].id]);
         if(!userState.rows[0]) throw new Error('USER_STATE_NOT_FOUND');
         if(!userState.rows[0].is_subscribed) throw new Error('NOT_SUBSCRIBED');
         if(!userState.rows[0].is_participant) throw new Error('NOT_PARTICIPANT');
@@ -71,7 +71,16 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
           return {choice:existing.rows[0].reward_type,amount:Number(existing.rows[0].amount),duplicate:true,rolledOver:Boolean(rolloverId)};
         }
         const cfg=CHOICES[choice];
-        const reward=await client.query<{id:string}>("INSERT INTO season_streak_rewards(season_id,user_id,cycle_no,day_index,reward_type,amount,metadata) VALUES($1::uuid,$2::uuid,$3,7,$4,$5,$6::jsonb) RETURNING id::text",[rewardSeasonId,user.rows[0].id,cycleNo,choice,cfg.amount,JSON.stringify({title:cfg.title,source:'DAILY_STREAK_DAY_7',claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId)})]);
+        const lockedState=userState.rows[0];
+        let grantedAmount=cfg.amount;
+        if(choice==='FREE_SPIN') grantedAmount=Math.min(cfg.amount,Math.max(0,1000-Number(lockedState.bonus_free_spins??0)));
+        if(choice==='DAILY_GIFT_BOOST'){
+          const currentBoost=lockedState.daily_gift_boost_season_id===s.id?Number(lockedState.daily_gift_chance_boost_pct??0):0;
+          grantedAmount=Math.min(cfg.amount,Math.max(0,100-currentBoost));
+        }
+        if(choice==='NEXT_SPIN_BOOST') grantedAmount=Math.min(cfg.amount,Math.max(0,10-Number(lockedState.next_spin_boosts??0)));
+        if(grantedAmount<=0) throw new Error('REWARD_CAP_REACHED');
+        const reward=await client.query<{id:string}>("INSERT INTO season_streak_rewards(season_id,user_id,cycle_no,day_index,reward_type,amount,metadata) VALUES($1::uuid,$2::uuid,$3,7,$4,$5,$6::jsonb) RETURNING id::text",[rewardSeasonId,user.rows[0].id,cycleNo,choice,grantedAmount,JSON.stringify({title:cfg.title,source:'DAILY_STREAK_DAY_7',claimedInSeasonId:s.id,rolledOver:Boolean(rolloverId),requestedAmount:cfg.amount})]);
         if(rolloverId){
           const marked=await client.query("UPDATE season_streak_rollovers SET status='CLAIMED',claimed_in_season_id=$2::uuid,reward_id=$3::uuid,claimed_at=now() WHERE id=$1::uuid AND status='PENDING' RETURNING id",[rolloverId,s.id,reward.rows[0].id]);
           if(!marked.rows[0]) throw new Error('STREAK_ROLLOVER_ALREADY_CLAIMED');
@@ -85,11 +94,11 @@ export const Route=createFileRoute('/api/streak/claim')({server:{handlers:{
           await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:rewardSeasonId,claimedInSeasonId:s.id,cycleNo,choice,amount:credited,rolledOver:Boolean(rolloverId)})]);
           return {choice,amount:credited,requestedAmount:cfg.amount,duplicate:false,rolledOver:Boolean(rolloverId)};
         }
-        if(choice==='FREE_SPIN') await client.query("UPDATE user_state SET bonus_free_spins=LEAST(1000,bonus_free_spins+$2),updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,cfg.amount]);
-        if(choice==='DAILY_GIFT_BOOST') await client.query("UPDATE user_state SET daily_gift_chance_boost_pct=LEAST(100,CASE WHEN daily_gift_boost_season_id=$3::uuid THEN daily_gift_chance_boost_pct+$2 ELSE $2 END),daily_gift_boost_season_id=$3::uuid,updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,cfg.amount,s.id]);
-        if(choice==='NEXT_SPIN_BOOST') await client.query("UPDATE user_state SET next_spin_boosts=LEAST(10,next_spin_boosts+$2),updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,cfg.amount]);
-        await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:rewardSeasonId,claimedInSeasonId:s.id,cycleNo,choice,amount:cfg.amount,rolledOver:Boolean(rolloverId)})]);
-        return {choice,amount:cfg.amount,requestedAmount:cfg.amount,duplicate:false,rolledOver:Boolean(rolloverId)};
+        if(choice==='FREE_SPIN') await client.query("UPDATE user_state SET bonus_free_spins=bonus_free_spins+$2,updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,grantedAmount]);
+        if(choice==='DAILY_GIFT_BOOST') await client.query("UPDATE user_state SET daily_gift_chance_boost_pct=CASE WHEN daily_gift_boost_season_id=$3::uuid THEN daily_gift_chance_boost_pct+$2 ELSE $2 END,daily_gift_boost_season_id=$3::uuid,updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,grantedAmount,s.id]);
+        if(choice==='NEXT_SPIN_BOOST') await client.query("UPDATE user_state SET next_spin_boosts=next_spin_boosts+$2,updated_at=now() WHERE user_id=$1::uuid",[user.rows[0].id,grantedAmount]);
+        await client.query("INSERT INTO audit_logs(action,entity_type,entity_id,after_data) VALUES('DAILY_STREAK_REWARD_CLAIMED','season_streak_reward',$1,$2::jsonb)",[reward.rows[0].id,JSON.stringify({userId:user.rows[0].id,seasonId:rewardSeasonId,claimedInSeasonId:s.id,cycleNo,choice,amount:grantedAmount,requestedAmount:cfg.amount,rolledOver:Boolean(rolloverId)})]);
+        return {choice,amount:grantedAmount,requestedAmount:cfg.amount,duplicate:false,rolledOver:Boolean(rolloverId)};
       });
       return Response.json({ok:true,...result});
     }catch(error){
