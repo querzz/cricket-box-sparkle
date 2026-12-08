@@ -1,3 +1,4 @@
+import { adminApiFetch } from "@/lib/admin-api-fetch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Banknote, Crown, Gift, Minus, Plus, RefreshCw, Save, Sparkles, Star, Trash2, Trophy, WalletCards } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -29,7 +30,7 @@ function initData() {
 }
 
 async function api<T>(url: string, options?: RequestInit) {
-  const response = await fetch(url, options);
+  const response = await adminApiFetch(url, options);
   const data = await response.json() as Api<T>;
   if (!response.ok || !data.ok) throw new Error(data.code ?? "REQUEST_FAILED");
   return data;
@@ -80,7 +81,7 @@ function AdminPrizes() {
   const loadSeasons = async () => {
     setLoading(true); setError("");
     try {
-      const data = await api<Season[]>(`/api/admin/seasons?initData=${encodeURIComponent(initData())}`);
+      const data = await api<Season[]>("/api/admin/seasons");
       const list = data.seasons ?? [];
       setSeasons(list);
       setSeasonId((current) => current && list.some((item) => item.id === current) ? current : list.find((item) => item.state === "ACTIVE")?.id ?? list.find((item) => item.state === "ENDING")?.id ?? list[0]?.id ?? "");
@@ -91,7 +92,7 @@ function AdminPrizes() {
   const loadPrizes = async (id: string) => {
     if (!id) { setDrafts([]); return; }
     try {
-      const data = await api<Prize[]>(`/api/admin/prizes?seasonId=${encodeURIComponent(id)}&includeInactive=true&initData=${encodeURIComponent(initData())}`);
+      const data = await api<Prize[]>(`/api/admin/prizes?seasonId=${encodeURIComponent(id)}&includeInactive=true`);
       setDrafts((data.prizes ?? []).map(fromPrize));
     } catch (e) { setError(e instanceof Error ? e.message : "Не удалось загрузить призовой фонд."); }
   };
